@@ -1,0 +1,4 @@
+module CWinkTransfer {
+  header "../../include/wink_transfer.h"
+  export *
+}

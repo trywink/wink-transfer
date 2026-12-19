@@ -1,0 +1,13 @@
+/target/
+.DS_Store
+*.mp4
+*.m4a
+*.png
+*.webp
+/target-apple/
+**/.build/
+**/.swiftpm/
+/bindings/swift/Apple/Artifacts/
+/bindings/kotlin/build/
+/bindings/swift/Apple/Sources/WinkTransfer/WinkTransfer.swift
+/target-linux/

@@ -1,0 +1,2 @@
+-keep class dev.trywink.transfer.WinkTransfer { *; }
+-keep class dev.trywink.transfer.WinkTransfer$Packet { *; }

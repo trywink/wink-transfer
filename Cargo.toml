@@ -1,0 +1,23 @@
+[package]
+name = "wink-transfer"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "wink_transfer"
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[features]
+default = []
+simd = []
+
+[dependencies]
+brotli = { version = "8", default-features = false, features = ["std"] }
+crc32fast = "1.5"
+png = "0.18"
+image-webp = "=0.2.5"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+tempfile = { version = "3", default-features = false }

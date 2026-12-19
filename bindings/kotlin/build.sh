@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+: "${JAVA_HOME:?Set JAVA_HOME to a JDK with JNI headers}"
+KOTLINC=${KOTLINC:-kotlinc}
+CC=${CC:-cc}
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
+export CARGO_TARGET_DIR="$ROOT/target"
+cargo build --manifest-path "$ROOT/Cargo.toml" --locked --release --features simd -j2
+OUT="$HERE/build"
+mkdir -p "$OUT"
+case $(uname -s) in
+ Darwin) JNI_OS=darwin; LIB=libwink_transfer_jni.dylib; LINK=-dynamiclib; SYSTEM_LIBS='-lpthread -ldl -lm' ;;
+ Linux) JNI_OS=linux; LIB=libwink_transfer_jni.so; LINK=-shared; SYSTEM_LIBS='-lpthread -ldl -lm' ;;
+ *) echo 'Supported desktop hosts: Linux and macOS' >&2; exit 1 ;;
+esac
+"$CC" -std=c11 -Wall -Wextra -Werror -fPIC "$LINK" \
+ -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/$JNI_OS" -I"$ROOT/include" \
+ "$HERE/wink_transfer_jni.c" "$ROOT/target/release/libwink_transfer.a" \
+ $SYSTEM_LIBS -o "$OUT/$LIB"
+"$KOTLINC" "$HERE/WinkTransfer.kt" -d "$OUT/wink-transfer.jar"
+"$KOTLINC" -cp "$OUT/wink-transfer.jar" "$HERE/Smoke.kt" -include-runtime -d "$OUT/smoke.jar"
+"$JAVA_HOME/bin/java" -Djava.library.path="$OUT" -cp "$OUT/wink-transfer.jar:$OUT/smoke.jar" SmokeKt
