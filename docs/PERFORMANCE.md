@@ -15,7 +15,7 @@ The shared Rust core ran on an Apple M3 Max. Each row gives the median of five t
 | clip.mov | 10,269,565 | 10,254,944 | 0.14% smaller | 86.644 | 7.469 | Brotli 9 |
 | clip.mp4 + narration.m4a | 10,258,823 | 10,256,013 | 0.03% smaller | 6.776 | 4.065 | Brotli 9 on audio |
 
-The table includes only samples that became smaller. In a WebAssembly worker with OPFS, Chrome 159 compressed `color.png` in 104.3 ms and restored it pixel for pixel in 470.4 ms (medians of five runs).
+Six of the eleven samples became smaller. The table shows those six. In a WebAssembly worker with OPFS, Chrome 159 compressed `color.png` in 104.3 ms and restored it pixel for pixel in 470.4 ms (medians of five runs).
 
 ## Optional lossy conversion
 

@@ -6,7 +6,9 @@
 - **Audio** — WAV and M4A use Brotli 9.
 - **Video** — MOV uses Brotli 9. MP4 stays intact, with Brotli 9 applied only to a separate M4A track.
 
-The default strategy keeps the input unchanged when a transform is ineligible or saves no space. If you restrict receiver capabilities, allow uncompressed packets for this fallback.
+PNG transforms preserve pixel values and bit depth. The restored PNG can have different file bytes. Images with embedded color profiles or more than 16 MiB of decoded pixels skip the PNG transforms.
+
+The default strategy compares payload sizes before adding headers. It keeps the input unchanged when a transform is ineligible or saves no space. For streamed files it makes this decision per block. If you restrict receiver capabilities, allow uncompressed packets for this fallback.
 
 **Uncompressed** keeps the file bytes intact and adds a [WNKT header](../src/WIRE.md). The header identifies the packet version, media type, encoding and file lengths. A CRC32 checksum helps detect accidental corruption. Inputs up to 64 MiB use a 36-byte header. Larger inputs use a stream header and a header per block.
 
