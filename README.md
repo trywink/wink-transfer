@@ -69,10 +69,10 @@ Lossy conversion is opt-in. The two WAV rows use the same recording.
 
 ## How does it work?
 
-Swift, Kotlin and Web call the same Rust core. It wraps the WebP and Brotli libraries, chooses an encoding the receiver supports and writes a [WNKT packet](src/WIRE.md) that all three platforms can restore.
+Swift and Kotlin call native Rust through a C interface. Kotlin reaches it through JNI. [Swift on Linux](bindings/swift/LINUX.md) uses a source build without Apple’s media frameworks. In a browser, a JavaScript worker calls the same Rust core compiled to WebAssembly.
 
-For example, Wink can calculate the differences between neighboring pixels in a 16-bit RGBA PNG and pass them to Brotli for compression. By default, Wink keeps the original data if compression saves no space.
+For example, to send an eligible 16-bit RGBA PNG from iOS to Android, Rust uses `png` to read the pixels, computes the difference from the previous pixel in each color and alpha channel and passes them to `brotli`. Your app sends the [WNKT packet](src/WIRE.md). On Android, Rust verifies the checksum and reverses the transform to restore the PNG.
 
-If you opt into lossy conversion, the sending platform converts the file before Rust packs it.
+Above 64 MiB, native Rust or the browser worker splits the input into 4 MiB blocks. Rust processes each block. [Lossy conversion](docs/CODECS.md) is optional and happens on the sender before packing.
 
-![Swift calls Rust through C, Kotlin through JNI and C, and a web worker through WebAssembly. The Rust core uses png, image-webp, brotli and crc32fast to pack and restore files.](docs/assets/architecture.svg)
+![Platform call paths from Swift, Kotlin and Web through Rust, its codec libraries and the receiving app.](docs/assets/architecture.svg)

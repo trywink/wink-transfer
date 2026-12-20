@@ -1,88 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720" fill="#191923" role="img" aria-labelledby="title description">
-  <title id="title">How does Wink Transfer work?</title>
-  <desc id="description">Swift calls the Rust core through C, Kotlin through JNI and C, and a web worker through WebAssembly. Optional lossy conversion uses ImageIO or AVFoundation on Apple platforms, FFmpeg on the desktop JVM, or Canvas in a browser. Rust selects a compatible codec, prepares the data, and writes or verifies WNKT packets. It calls the png, image-webp, brotli and crc32fast libraries.</desc>
-  <defs>
-    <style>
-      text {font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; text-anchor:middle}
-      .label {font-size:16px; font-weight:700; letter-spacing:2px}
-      .name {font-size:26px; font-weight:700}
-      .detail {font-size:18px; fill:#50505f}
-      .optional {font-size:16px; fill:#823059; font-weight:600}
-      .card {fill:#fff; stroke:#ded9d6; stroke-width:1.6}
-      .line {stroke:#5f5966; stroke-width:2; fill:none}
-    </style>
-  </defs>
-  <rect width="1000" height="720" rx="26" fill="#fff6ef"/>
-  <text x="500" y="41" class="label">PLATFORM BINDINGS</text>
-  <g class="card">
-    <rect x="34" y="63" width="296" height="182" rx="16"/>
-    <rect x="352" y="63" width="296" height="182" rx="16"/>
-    <rect x="670" y="63" width="296" height="182" rx="16"/>
-  </g>
-  <g class="name">
-    <text x="182" y="104">Swift</text>
-    <text x="500" y="104">Kotlin</text>
-    <text x="818" y="104">Web</text>
-  </g>
-  <g class="detail">
-    <text x="182" y="134">File URL → C ABI</text>
-    <text x="500" y="134">File path → JNI → C ABI</text>
-    <text x="818" y="134">OPFS → Worker → WASM</text>
-  </g>
-  <g fill="#fff0f6">
-    <rect x="47" y="154" width="270" height="78" rx="10"/>
-    <rect x="365" y="154" width="270" height="78" rx="10"/>
-    <rect x="683" y="154" width="270" height="78" rx="10"/>
-  </g>
-  <g class="optional">
-    <text x="182" y="184">Opt-in · iOS and macOS</text>
-    <text x="500" y="184">Opt-in · Desktop JVM</text>
-    <text x="818" y="184">Opt-in · Browser</text>
-  </g>
-  <g font-size="18">
-    <text x="182" y="213">ImageIO / AVFoundation</text>
-    <text x="500" y="213">FFmpeg</text>
-    <text x="818" y="213">Canvas (JPEG)</text>
-  </g>
-  <g class="line" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M182 253V294M176 259l6-6 6 6M176 288l6 6 6-6"/>
-    <path d="M500 253V294M494 259l6-6 6 6M494 288l6 6 6-6"/>
-    <path d="M818 253V294M812 259l6-6 6 6M812 288l6 6 6-6"/>
-  </g>
-  <rect x="34" y="302" width="932" height="198" rx="21" fill="#191923"/>
-  <text x="500" y="353" font-size="36" font-weight="700" fill="#ff83b5">Shared Rust core</text>
-  <path d="M344 374V473M656 374V473" stroke="#484753" stroke-width="1.5"/>
-  <g fill="#fff6ef" font-size="22" font-weight="600">
-    <text x="189" y="402">Choose a codec</text>
-    <text x="500" y="402">Prepare the data</text>
-    <text x="811" y="402">Pack and restore</text>
-  </g>
-  <g fill="#cfceda" font-size="18">
-    <text x="189" y="433">Check the file type and</text>
-    <text x="189" y="458">what the receiver supports</text>
-    <text x="500" y="433">Compute pixel differences</text>
-    <text x="500" y="458">for 16-bit RGBA PNGs</text>
-    <text x="811" y="433">Write WNKT packets</text>
-    <text x="811" y="458">and verify checksums</text>
-  </g>
-  <path class="line" d="M500 500V523M500 560V574M145 593V574H855V593M382 574V593M618 574V593"/>
-  <text x="500" y="548" class="label">THIRD-PARTY RUST LIBRARIES</text>
-  <g class="card">
-    <rect x="34" y="593" width="222" height="93" rx="14"/>
-    <rect x="271" y="593" width="222" height="93" rx="14"/>
-    <rect x="507" y="593" width="222" height="93" rx="14"/>
-    <rect x="744" y="593" width="222" height="93" rx="14"/>
-  </g>
-  <g font-size="21" font-weight="700">
-    <text x="145" y="630">png</text>
-    <text x="382" y="630">image-webp</text>
-    <text x="618" y="630">brotli</text>
-    <text x="855" y="630">crc32fast</text>
-  </g>
-  <g class="detail">
-    <text x="145" y="660">Read and write PNG</text>
-    <text x="382" y="660">Lossless WebP</text>
-    <text x="618" y="660">Compress bytes</text>
-    <text x="855" y="660">Compute CRC32</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="900" viewBox="0 0 1040 900" role="img" aria-labelledby="title desc">
+<title id="title">From a typed file to a restored file</title>
+<desc id="desc">Swift and Kotlin call native Rust through C. A browser worker calls Rust compiled to WebAssembly. Optional lossy conversion happens on the sender. The shared core selects a lossless transform, and the receiving binding verifies and restores the packet.</desc>
+<style>text{font-family:Arial,Helvetica,sans-serif}</style>
+<rect x="0" y="0" width="1040" height="900" rx="28" fill="#fff6ef"/>
+<text x="520" y="38" text-anchor="middle" font-size="18" fill="#1b1b28" font-weight="700">1    PREPARE THE FILE</text>
+<rect x="30" y="60" width="316" height="239" rx="16" fill="white"/>
+<text x="188" y="98" text-anchor="middle" font-size="27" fill="#1b1b28" font-weight="700">Swift</text>
+<text x="188" y="125" text-anchor="middle" font-size="19" fill="#1b1b28" font-weight="400">iOS · macOS</text>
+<text x="188" y="254" text-anchor="middle" font-size="20" fill="#1b1b28" font-weight="700">File URL → C ABI</text>
+<text x="188" y="281" text-anchor="middle" font-size="18" fill="#1b1b28" font-weight="400">XCFramework</text>
+<rect x="40" y="139" width="296" height="88" rx="11" fill="#fff0f6"/>
+<text x="188" y="163" text-anchor="middle" font-size="15" fill="#8e345c" font-weight="700">OPTIONAL LOSSY STEP</text>
+<text x="188" y="189" text-anchor="middle" font-size="17" fill="#1b1b28" font-weight="400">ImageIO → JPEG</text>
+<text x="188" y="212" text-anchor="middle" font-size="17" fill="#1b1b28" font-weight="400">AVFoundation → AAC / HEVC</text>
+<path d="M188 306v27m-6-6 6 6 6-6" fill="none" stroke="#984469" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="362" y="60" width="316" height="239" rx="16" fill="white"/>
+<text x="520" y="98" text-anchor="middle" font-size="27" fill="#1b1b28" font-weight="700">Kotlin</text>
+<text x="520" y="125" text-anchor="middle" font-size="19" fill="#1b1b28" font-weight="400">Android · macOS · Linux</text>
+<text x="520" y="254" text-anchor="middle" font-size="20" fill="#1b1b28" font-weight="700">File → JNI → C ABI</text>
+<text x="520" y="281" text-anchor="middle" font-size="18" fill="#1b1b28" font-weight="400">Android AAR · Desktop JAR</text>
+<rect x="372" y="139" width="296" height="88" rx="11" fill="#fff0f6"/>
+<text x="520" y="163" text-anchor="middle" font-size="15" fill="#8e345c" font-weight="700">OPTIONAL LOSSY STEP</text>
+<text x="520" y="189" text-anchor="middle" font-size="17" fill="#1b1b28" font-weight="400">Desktop JVM only</text>
+<text x="520" y="212" text-anchor="middle" font-size="17" fill="#1b1b28" font-weight="400">FFmpeg → JPEG / AAC / H.264</text>
+<path d="M520 306v27m-6-6 6 6 6-6" fill="none" stroke="#984469" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="694" y="60" width="316" height="239" rx="16" fill="white"/>
+<text x="852" y="98" text-anchor="middle" font-size="27" fill="#1b1b28" font-weight="700">Web</text>
+<text x="852" y="125" text-anchor="middle" font-size="19" fill="#1b1b28" font-weight="400">macOS · Linux · Windows</text>
+<text x="852" y="254" text-anchor="middle" font-size="20" fill="#1b1b28" font-weight="700">OPFS → JS worker</text>
+<text x="852" y="281" text-anchor="middle" font-size="18" fill="#1b1b28" font-weight="400">WebAssembly</text>
+<rect x="704" y="139" width="296" height="88" rx="11" fill="#fff0f6"/>
+<text x="852" y="163" text-anchor="middle" font-size="15" fill="#8e345c" font-weight="700">OPTIONAL LOSSY STEP</text>
+<text x="852" y="189" text-anchor="middle" font-size="17" fill="#1b1b28" font-weight="400">Browser image decoder</text>
+<text x="852" y="212" text-anchor="middle" font-size="17" fill="#1b1b28" font-weight="400">OffscreenCanvas → JPEG</text>
+<path d="M852 306v27m-6-6 6 6 6-6" fill="none" stroke="#984469" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="30" y="341" width="980" height="338" rx="21" fill="#1b1b28"/>
+<text x="520" y="382" text-anchor="middle" font-size="24" fill="#ff86b4" font-weight="700">2    SHARED RUST CORE</text>
+<text x="520" y="416" text-anchor="middle" font-size="20" fill="#fff6ef" font-weight="400">The default strategy checks the file type and the receiver formats your app allows.</text>
+<rect x="42" y="442" width="298" height="111" rx="12" fill="#303041"/>
+<text x="191" y="474" text-anchor="middle" font-size="20" fill="white" font-weight="700">PNG · RGB8 / RGBA8</text>
+<text x="191" y="505" text-anchor="middle" font-size="18" fill="#fff6ef" font-weight="400">png decodes pixels</text>
+<text x="191" y="531" text-anchor="middle" font-size="18" fill="#fff6ef" font-weight="400">image-webp encodes WebP</text>
+<rect x="371" y="442" width="298" height="111" rx="12" fill="#303041"/>
+<text x="520" y="474" text-anchor="middle" font-size="20" fill="white" font-weight="700">PNG · RGBA16</text>
+<text x="520" y="505" text-anchor="middle" font-size="18" fill="#fff6ef" font-weight="400">Rust computes pixel deltas</text>
+<text x="520" y="531" text-anchor="middle" font-size="18" fill="#fff6ef" font-weight="400">brotli compresses the deltas</text>
+<rect x="700" y="442" width="298" height="111" rx="12" fill="#303041"/>
+<text x="849" y="474" text-anchor="middle" font-size="20" fill="white" font-weight="700">Other eligible inputs</text>
+<text x="849" y="505" text-anchor="middle" font-size="18" fill="#fff6ef" font-weight="400">brotli compresses file bytes</text>
+<text x="849" y="531" text-anchor="middle" font-size="18" fill="#fff6ef" font-weight="400">or a separate audio track</text>
+<text x="520" y="590" text-anchor="middle" font-size="22" fill="white" font-weight="700">By default, keep the smaller payload when uncompressed data is allowed.</text>
+<text x="520" y="624" text-anchor="middle" font-size="19" fill="#fff6ef" font-weight="400">Native file I/O uses std::fs and tempfile. Browser workers manage OPFS and streaming.</text>
+<text x="520" y="653" text-anchor="middle" font-size="19" fill="#fff6ef" font-weight="400">Rust uses crc32fast to checksum each packet or block.</text>
+<path d="M520 686v27m-6-6 6 6 6-6" fill="none" stroke="#984469" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="520" y="748" text-anchor="middle" font-size="18" fill="#1b1b28" font-weight="700">3    TRANSFER AND RESTORE</text>
+<rect x="30" y="770" width="304" height="100" rx="16" fill="white"/>
+<text x="182" y="812" text-anchor="middle" font-size="22" fill="#1b1b28" font-weight="700">WNKT packet</text>
+<text x="182" y="844" text-anchor="middle" font-size="18" fill="#1b1b28" font-weight="400">Header + payload</text>
+<rect x="368" y="770" width="304" height="100" rx="16" fill="white"/>
+<text x="520" y="812" text-anchor="middle" font-size="22" fill="#1b1b28" font-weight="700">Your app sends it</text>
+<text x="520" y="844" text-anchor="middle" font-size="18" fill="#1b1b28" font-weight="400">Use your own transport</text>
+<rect x="706" y="770" width="304" height="100" rx="16" fill="white"/>
+<text x="858" y="812" text-anchor="middle" font-size="22" fill="#1b1b28" font-weight="700">Any binding restores it</text>
+<text x="858" y="844" text-anchor="middle" font-size="18" fill="#1b1b28" font-weight="400">Verify CRC32 and decode</text>
+<text x="351" y="829" text-anchor="middle" font-size="28" fill="#984469" font-weight="700">→</text>
+<text x="689" y="829" text-anchor="middle" font-size="28" fill="#984469" font-weight="700">→</text>
 </svg>
