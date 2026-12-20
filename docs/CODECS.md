@@ -8,7 +8,7 @@
 
 The default strategy keeps the input unchanged when a transform is ineligible or saves no space. If you restrict receiver capabilities, allow uncompressed packets for this fallback.
 
-**Uncompressed** skips compression and wraps the exact input bytes in a packet. Use Swift `.uncompressed`, Kotlin `Codec.Uncompressed` or Web `Codec.UNCOMPRESSED`. A standalone MP4 always takes this path. Its packet header adds 36 bytes for inputs up to 64 MiB.
+**Uncompressed** keeps the file bytes intact and adds a [WNKT header](../src/WIRE.md). The header identifies the packet version, media type, encoding and file lengths. A CRC32 checksum helps detect accidental corruption. Inputs up to 64 MiB use a 36-byte header. Larger inputs use a stream header and a header per block.
 
 [Measured savings](PERFORMANCE.md) use synthetic inputs of about 10 MB and include packet overhead. Lossless figures come from the shared core. Lossy figures use each platform’s encoder. Swift conversions require iOS or macOS. JVM conversions require desktop FFmpeg.
 
@@ -16,7 +16,6 @@ The default strategy keeps the input unchanged when a transform is ineligible or
 | --- | --- | --- | --- | ---: |
 | Image | PNG, RGB8 or RGBA8 | Lossless WebP → PNG | No | 24.14% on RGB8 |
 | Image | PNG, RGBA16 | Delta + Brotli 6 → PNG | No | 11.89% |
-| Image | JPEG, HEIC, WebP | Brotli 9 → same format | No | No gain, the header added 36 bytes each |
 | Image | JPEG | JPEG → JPEG | Yes | Swift 24.81% · JVM 56.29% · Web 66.80% |
 | Image | HEIC | JPEG → JPEG | Yes | Swift 17.09% · JVM 57.10% · Chrome could not decode |
 | Image | WebP | JPEG → JPEG | Yes | Swift 24.47% · JVM 56.75% · Web 66.50% |
