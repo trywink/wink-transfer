@@ -5,7 +5,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-typedef enum WtKind { WT_RAW = 0, WT_PNG = 1, WT_AUDIO = 2, WT_VIDEO = 3 } WtKind;
+typedef enum WtKind { WT_RAW = 0, WT_PNG = 1, WT_AUDIO = 2, WT_VIDEO = 3, WT_JPEG = 4, WT_HEIC = 5, WT_WEBP = 6, WT_WAV = 7, WT_MOV = 8 } WtKind;
 typedef struct WtBuffer { uint8_t *data; size_t len; } WtBuffer;
 /* Encoding requests are separate from the codec byte in a v1 packet.
  * Combine receiver capabilities with |. Zero allows no codec. */

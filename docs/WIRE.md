@@ -16,11 +16,25 @@ All integers are little endian u32. Fixed header is 36 bytes, immediately follow
 | 28 | Reserved u32 zero |
 | 32 | IEEE CRC32 of bytes 0..32 concatenated with payload |
 
-CRC32 is accidental corruption detection, not authentication. Both original and encoded payload length totals must fit MAX (64 MiB). Main and original main are nonempty. Only kind 3 permits audio. Codec 0 requires unchanged component lengths; 1/2 require kind 1 with shorter main; 3 requires shorter main for kind 2, or unchanged main plus nonempty shorter audio for kind 3. Unknown kinds/codecs/versions return Unsupported; malformed fields return Invalid; excess lengths return Limit. Decode borrows payload with no allocations. No media validation is performed.
+CRC32 is accidental corruption detection, not authentication. Both original and encoded payload length totals must fit MAX (64 MiB). Main and original main are nonempty. Only kind 3 permits audio. Codec 0 requires unchanged component lengths; 1/2 require kind 1 with shorter main; 3 requires shorter main for kind 2 or 4–8, or unchanged main plus nonempty shorter audio for kind 3. Unknown kinds/codecs/versions return Unsupported; malformed fields return Invalid; excess lengths return Limit. Decode borrows payload with no allocations. No media validation is performed.
 
 ## Media payloads
 
-Kind 2 uses Brotli level 9 on the M4A bytes. Kind 3 leaves the video-only MP4 unchanged and applies the same operation to its optional M4A track. A single Brotli stream is expected for a compressed component. Reject any extra bytes or length mismatch.
+| Kind | Media | Permitted codec bytes |
+| --- | --- | --- |
+| 0 | Raw | 0 |
+| 1 | PNG | 0, 1, 2 |
+| 2 | M4A | 0, 3 |
+| 3 | MP4 with optional M4A | 0, 3 (separate audio only) |
+| 4 | JPEG | 0, 3 |
+| 5 | HEIC | 0, 3 |
+| 6 | WebP | 0, 3 |
+| 7 | WAV | 0, 3 |
+| 8 | MOV | 0, 3 |
+
+Kinds 4–8 extend the original v1 set. Older readers reject them even with codec 0. Confirm the peer supports the media kind separately from the codec mask. To preserve bytes for a legacy receiver, use raw and convey the media type separately.
+
+Kinds 2 and 4–8 use Brotli level 9 on the whole file when codec 3 is selected. Kind 3 leaves the video-only MP4 unchanged and applies the same operation to its optional M4A track. A single Brotli stream is expected for a compressed component. Reject any extra bytes or length mismatch.
 
 Image codec 1 and 2 start with ASCII WPI1, width and height in little-endian u32, then the channel count as one byte. Codec 1 carries a lossless WebP image in 8-bit RGB or RGBA. Codec 2 carries a Brotli level 6 stream for RGBA16. Compute wrapping differences from the previous pixel of the same channel, using zero at each row start, then apply signed 16-bit ZigZag. Store the low bytes of all samples in scanline order, then their high bytes. On decode reconstruct the original pixels and encode a PNG. The original size field refers to the source file, not the size of the re-encoded PNG. Ancillary chunks require untransformed transport in v1.
 

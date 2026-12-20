@@ -46,6 +46,32 @@ private fun codecChecks(root: File) {
     println("Typed codec JNI checks passed")
 }
 
+private fun exactFileChecks(root: File) {
+    val source = File(root, "fixture").apply { writeBytes(ByteArray(16_384) { 42 }) }
+    val formats = listOf(Media.Jpeg(source), Media.Heic(source), Media.Webp(source),
+        Media.Wav(source), Media.Mov(source))
+    for ((index, media) in formats.withIndex()) {
+        val rejected = File(root, "rejected-$index")
+        expectFailure<WinkTransfer.CodecUnavailable> {
+            WinkTransfer.compress(media, rejected, codec = Codec.WebPLossless)
+        }
+        expectFailure<WinkTransfer.CodecUnavailable> {
+            WinkTransfer.compress(media, rejected, codec = Codec.Brotli9, receiver = setOf(Codec.Original))
+        }
+        check(!rejected.exists())
+        for ((n, codec) in listOf(Codec.Auto, Codec.Original, Codec.Brotli9).withIndex()) {
+            val output = File(root, "$index-$n.wnkt")
+            val packet = if (codec == Codec.Auto) WinkTransfer.compress(media, output)
+                else WinkTransfer.compress(media, output, codec = codec)
+            val restored = WinkTransfer.restore(packet, File(root, "$index-$n-restored"))
+            check(restored.javaClass == media.javaClass && restored.kind == 4 + index)
+            check(restored.audio == null && restored.main.readBytes().contentEquals(source.readBytes()))
+            if (codec == Codec.Brotli9) check(output.length() < source.length())
+        }
+    }
+    println("Typed exact-file round trips passed")
+}
+
 fun main() {
     val direct = java.nio.ByteBuffer.allocateDirect(6)
     direct.put(byteArrayOf(9, 1, 2, 3, 8, 7)).position(1).limit(4)
@@ -59,6 +85,7 @@ fun main() {
     val root = Files.createTempDirectory("wink-kotlin-").toFile()
     try {
         codecChecks(root)
+        exactFileChecks(root)
         val input = File(root, "ñ 😀 source\n.bin").apply { writeBytes(ByteArray(10000) { 42 }) }
         val audio = File(root, "音声.bin").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         for (kind in 0..3) {

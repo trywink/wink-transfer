@@ -143,6 +143,11 @@ extension WinkTransfer {
         case png(Source)
         case audio(Source)
         case video(Source, audio: Source? = nil)
+        case jpeg(Source)
+        case heic(Source)
+        case webp(Source)
+        case wav(Source)
+        case mov(Source)
 
         fileprivate var parts: (kind: UInt32, main: Source, audio: Source?) {
             switch self {
@@ -150,6 +155,11 @@ extension WinkTransfer {
             case .png(let main): return (1, main, nil)
             case .audio(let main): return (2, main, nil)
             case .video(let main, let audio): return (3, main, audio)
+            case .jpeg(let main): return (4, main, nil)
+            case .heic(let main): return (5, main, nil)
+            case .webp(let main): return (6, main, nil)
+            case .wav(let main): return (7, main, nil)
+            case .mov(let main): return (8, main, nil)
             }
         }
     }
@@ -186,10 +196,51 @@ extension WinkTransfer {
         public static let brotli9 = Self(value: WT_CODEC_BROTLI9)
     }
 
+    public enum Codec: Sendable, Equatable {
+        case auto, original, webPLossless, deltaBrotli6, brotli9
+    }
+
     /// A one-call WNKT1 compression request. Restoring a packet still returns Media.
     public struct Selection<Source> {
         fileprivate let media: Media<Source>
         fileprivate let codec: UInt32
+
+        public func applying(_ choice: Codec) throws -> Self {
+            let value: UInt32
+            switch (media, choice) {
+            case (_, .auto): value = WT_CODEC_AUTO
+            case (_, .original): value = WT_CODEC_ORIGINAL
+            case (.png, .webPLossless): value = WT_CODEC_WEBP_LOSSLESS
+            case (.png, .deltaBrotli6): value = WT_CODEC_DELTA_BROTLI6
+            case (.audio, .brotli9), (.video(_, .some), .brotli9),
+                 (.jpeg, .brotli9), (.heic, .brotli9), (.webp, .brotli9),
+                 (.wav, .brotli9), (.mov, .brotli9):
+                value = WT_CODEC_BROTLI9
+            default: throw CodecError.codecUnavailable
+            }
+            return Self(media: media, codec: value)
+        }
+
+        public static func jpeg(_ input: Source) -> Self {
+            Self(media: .jpeg(input), codec: WT_CODEC_AUTO)
+        }
+
+        public static func heic(_ input: Source) -> Self {
+            Self(media: .heic(input), codec: WT_CODEC_AUTO)
+        }
+
+        public static func webp(_ input: Source) -> Self {
+            Self(media: .webp(input), codec: WT_CODEC_AUTO)
+        }
+
+        public static func wav(_ input: Source) -> Self {
+            Self(media: .wav(input), codec: WT_CODEC_AUTO)
+        }
+
+        public static func mov(_ input: Source) -> Self {
+            Self(media: .mov(input), codec: WT_CODEC_AUTO)
+        }
+
 
         public static func raw(_ input: Source, codec: RawCodec) -> Self {
             Self(media: .raw(input), codec: codec.value)
@@ -288,6 +339,11 @@ extension WinkTransfer {
         case 1: return .png(decoded.main)
         case 2: return .audio(decoded.main)
         case 3: return .video(decoded.main, audio: decoded.audio.isEmpty ? nil : decoded.audio)
+        case 4: return .jpeg(decoded.main)
+        case 5: return .heic(decoded.main)
+        case 6: return .webp(decoded.main)
+        case 7: return .wav(decoded.main)
+        case 8: return .mov(decoded.main)
         default: throw WinkError.invalidBuffer
         }
     }

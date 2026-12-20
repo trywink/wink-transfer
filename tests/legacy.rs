@@ -19,7 +19,7 @@ fn old_signatures_and_exhaustive_error_match() {
     let decoded: Result<(u32, Vec<u8>, Vec<u8>)> = unpack(&encoded.unwrap());
     assert_eq!(decoded.unwrap(), (0, b"raw".to_vec(), Vec::new()));
     assert_eq!(status(pack(0, &[], &[]).unwrap_err()), 1);
-    assert_eq!(status(pack(4, b"raw", &[]).unwrap_err()), 3);
+    assert_eq!(status(pack(9, b"raw", &[]).unwrap_err()), 3);
     #[cfg(unix)]
     {
         use std::path::Path;

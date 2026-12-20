@@ -7,9 +7,11 @@ For an app integration, start with the [platform guides](../README.md). Use the 
 | Input | Restored output |
 | --- | --- |
 | PNG | Same pixels and bit depth. File bytes can change. PNGs with color profiles pass through unchanged. |
-| AAC in M4A | Byte-identical M4A |
+| JPEG, HEIC, WebP, M4A, WAV, MOV | Byte-identical file |
 | MP4 with optional separate M4A | Unchanged MP4 and, if supplied, a separate byte-identical M4A |
 | Raw file | Byte-identical file |
+
+These guarantees apply to ordinary compression. [Explicit lossy conversion](CODECS.md#lossy-conversion) restores the converted file.
 
 Automatic selection tries a compatible lossless encoding and can keep the original. The **36-byte header** can make a packet larger than the source. Compare sizes before sending if bandwidth matters. The combined input limit is **64 MiB**.
 

@@ -116,7 +116,7 @@ fn every_request_and_receiver_mask() {
 #[test]
 fn validation_precedes_media_selection() {
     for (kind, main, side, error) in [
-        (4, b"data".as_slice(), b"".as_slice(), Error::Unsupported),
+        (9, b"data".as_slice(), b"".as_slice(), Error::Unsupported),
         (2, b"", b"", Error::Invalid),
         (1, b"x", b"a", Error::Invalid),
     ] {
@@ -255,4 +255,28 @@ fn file_limits_and_existing_outputs_take_priority() {
         Err(CodecError::Native(Error::Exists))
     );
     assert_eq!(fs::read(&dest).unwrap(), b"keep");
+}
+
+#[test]
+fn exact_file_kinds_keep_their_type_and_reject_incompatible_codecs() {
+    let source = vec![37; 4096];
+    for kind in 4..=8 {
+        for (request, wire) in [(Codec::Auto, 3), (Codec::Brotli9, 3), (Codec::Original, 0)] {
+            let packet = pack_with_codec(kind, request, Support::ALL, &source, &[]).unwrap();
+            assert_eq!(packet[5], wire);
+            assert_eq!(unpack(&packet).unwrap(), (kind, source.clone(), vec![]));
+        }
+        let tiny = pack(kind, b"x", &[]).unwrap();
+        assert_eq!(tiny[5], 0);
+        assert_eq!(unpack(&tiny).unwrap(), (kind, vec![b'x'], vec![]));
+        assert_eq!(
+            pack_with_codec(kind, Codec::Brotli9, Support::ALL, b"x", &[]),
+            Err(CodecError::NoGain)
+        );
+        assert_eq!(
+            pack_with_codec(kind, Codec::WebpLossless, Support::ALL, &source, &[]),
+            Err(CodecError::CodecUnavailable)
+        );
+        assert_eq!(pack(kind, &source, b"extra"), Err(Error::Invalid));
+    }
 }

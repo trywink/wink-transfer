@@ -40,6 +40,11 @@ object WinkTransfer {
         class Audio<T>(source: T, codec: Codec.Audio) : Media<T>(AUDIO, source, null, codec) {
             constructor(source: T) : this(source, Codec.Auto)
         }
+        class Jpeg<T>(source: T) : Media<T>(JPEG, source, null, Codec.Auto)
+        class Heic<T>(source: T) : Media<T>(HEIC, source, null, Codec.Auto)
+        class Webp<T>(source: T) : Media<T>(WEBP, source, null, Codec.Auto)
+        class Wav<T>(source: T) : Media<T>(WAV, source, null, Codec.Auto)
+        class Mov<T>(source: T) : Media<T>(MOV, source, null, Codec.Auto)
         /** Brotli applies exclusively to a separate audio track. */
         class Video<T>(source: T, audio: T?, codec: Codec.Audio) : Media<T>(VIDEO, source, audio, codec) {
             constructor(source: T, audio: T? = null) : this(source, audio, Codec.Auto)
@@ -61,12 +66,29 @@ object WinkTransfer {
         return TransferPacket(output)
     }
 
+    /** A call-site selection overrides the legacy codec stored on the media. */
+    @JvmStatic @JvmName("compressToPacket")
+    fun compress(
+        media: Media<java.io.File>,
+        output: java.io.File,
+        codec: Codec,
+        receiver: Set<Codec.Format>? = null
+    ): TransferPacket {
+        encode(media, output, receiver?.let(::mask) ?: ALL, codec)
+        return TransferPacket(output)
+    }
+
     @JvmStatic fun restore(packet: TransferPacket, outputDirectory: java.io.File): Media<java.io.File> {
         val main = java.io.File(outputDirectory, "main")
         return when (decompress(packet.file, outputDirectory)) {
             RAW -> Media.Raw(main)
             PNG -> Media.Png(main)
             AUDIO -> Media.Audio(main)
+            JPEG -> Media.Jpeg(main)
+            HEIC -> Media.Heic(main)
+            WEBP -> Media.Webp(main)
+            WAV -> Media.Wav(main)
+            MOV -> Media.Mov(main)
             VIDEO -> Media.Video(main, java.io.File(outputDirectory, "audio").takeIf { it.isFile })
             else -> throw IllegalArgumentException("Invalid media kind")
         }
@@ -79,8 +101,8 @@ object WinkTransfer {
     @JvmStatic @JvmSynthetic @JvmName("compress")
     internal fun writeLegacy(media: Media<java.io.File>, output: java.io.File, receiver: Set<Codec.Format>) =
         encode(media, output, mask(receiver))
-    private fun encode(media: Media<java.io.File>, output: java.io.File, supported: Int) =
-        encodePaths(media.kind, media.codec.request, supported, path(media.main), media.audio?.let(::path), path(output))
+    private fun encode(media: Media<java.io.File>, output: java.io.File, supported: Int, codec: Codec = media.codec) =
+        encodePaths(media.kind, codec.request, supported, path(media.main), media.audio?.let(::path), path(output))
 
     @JvmStatic @JvmSynthetic @JvmName("compress") internal fun compress(media: Media<java.nio.ByteBuffer>): ByteArray =
         encode(media, ALL)
@@ -102,6 +124,11 @@ object WinkTransfer {
     const val PNG = 1
     const val AUDIO = 2
     const val VIDEO = 3
+    private const val JPEG = 4
+    private const val HEIC = 5
+    private const val WEBP = 6
+    private const val WAV = 7
+    private const val MOV = 8
     init {
         System.loadLibrary("wink_transfer_jni")
         check(version() == 1) { "Unsupported Wink Transfer ABI" }
@@ -111,6 +138,11 @@ object WinkTransfer {
             RAW -> Media.Raw(main)
             PNG -> Media.Png(main)
             AUDIO -> Media.Audio(main)
+            JPEG -> Media.Jpeg(main)
+            HEIC -> Media.Heic(main)
+            WEBP -> Media.Webp(main)
+            WAV -> Media.Wav(main)
+            MOV -> Media.Mov(main)
             VIDEO -> Media.Video(main, audio.takeIf { it.isNotEmpty() })
             else -> throw IllegalArgumentException("Invalid media kind")
         }

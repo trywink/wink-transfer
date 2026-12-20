@@ -30,7 +30,7 @@ fn raw_audio_and_video() {
 
 #[test]
 fn invalid_inputs() {
-    assert!(pack(4, b"test", &[]).is_err());
+    assert!(pack(9, b"test", &[]).is_err());
     for kind in 0..=3 {
         assert!(pack(kind, &[], &[]).is_err());
     }

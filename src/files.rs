@@ -172,7 +172,7 @@ fn prepare(
     audio: Option<&Path>,
     output: Option<&Path>,
 ) -> CodecResult<usize> {
-    if kind > 3 {
+    if kind > 8 {
         return Err(Error::Unsupported.into());
     }
     if kind != 3 && audio.is_some() {

@@ -2,6 +2,22 @@
 
 Use a dedicated module worker on HTTPS or localhost. Each input must already exist in the root of the origin private file system (OPFS). Close its writer before compressing it. Use separate files for video and audio.
 
+## Run the example
+
+From the repository root, use Rust, Python 3 and a recent Chrome browser. Serve just the example files in a temporary directory.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --locked --release --target wasm32-unknown-unknown
+demo=$(mktemp -d)
+cp bindings/wasm/example.html bindings/wasm/example.worker.mjs "$demo/"
+cp bindings/wasm/index.mjs bindings/wasm/wink.mjs "$demo/"
+cp target/wasm32-unknown-unknown/release/wink_transfer.wasm "$demo/"
+python3 -m http.server 8080 --bind 127.0.0.1 --directory "$demo"
+```
+
+Open [the example](http://127.0.0.1:8080/example.html). The worker generates a PNG, compresses it, restores it, compares every pixel and removes its OPFS files. Look for **Pixels match** and the two file sizes above the restored image. Press Ctrl+C to stop the server.
+
 ## Build and serve
 
 From the repository root, build the WebAssembly module and copy the runtime and TypeScript declarations into your app's static directory.
@@ -35,12 +51,37 @@ Use `TransferPacket.open('received.wnkt')` to reference a packet saved by anothe
 | --- | --- |
 | Arbitrary file | `Media.raw('report.pdf')` |
 | PNG | `Media.png('capture.png')` |
+| JPEG | `Media.jpeg('sample.jpeg')` |
+| HEIC | `Media.heic('sample.heic')` |
+| WEBP | `Media.webp('sample.webp')` |
+| WAV | `Media.wav('sample.wav')` |
+| MOV | `Media.mov('sample.mov')` |
 | AAC in M4A | `Media.audio('voice.m4a')` |
 | Prepared MP4 track with optional separate audio | `Media.video('clip.mp4', 'voice.m4a')` |
 
-Automatic selection is the default. To limit it to the receiver's capabilities, import `Codec` and pass `{ ...Media.png('capture.png'), receiver: [Codec.ORIGINAL, Codec.WEBP_LOSSLESS] }`. See [codec selection](../../docs/CODECS.md) for explicit choices and errors.
+Automatic selection is the default. Import `Codec` from `./index.mjs` to choose a codec or restrict selection to codecs supported by the receiver.
+
+```js
+const packet = await transfer.compress(Media.png('capture.png'), {
+  codec: Codec.WEBP_LOSSLESS,
+  receiver: [Codec.ORIGINAL, Codec.WEBP_LOSSLESS],
+});
+```
+
+JPEG, HEIC, WebP, WAV and MOV preserve the entire file byte for byte. They support `AUTO`, `ORIGINAL` and `BROTLI9`. The WebP file factory differs from the `WEBP_LOSSLESS` transform for PNG. Explicit compression can fail with `noGain` when it saves no space. See [codec selection](../../docs/CODECS.md) for details.
 
 The caller owns all files. Remove generated files using `root.removeEntry(name)` after the last consumer finishes. Track `packet.name`, `restored.input` and any `restored.audio`. Obtain `root` with `await navigator.storage.getDirectory()`.
+
+## Opt in to a lossy JPEG
+
+```js
+const packet = await transfer.compressAsJpeg(Media.webp('photo.webp'), { quality: 0.8 });
+const jpeg = await transfer.restore(packet);
+```
+
+Only `compressAsJpeg` requests lossy encoding. Supply a quality from 0 to 1 and an opaque, still JPEG, HEIC or WebP image. The browser decodes the image in memory and chooses the JPEG encoder settings. The restored file is the JPEG derivative. Keep the original if you need its pixels, metadata, color profile or additional frames. The output may be larger. Unsupported decoders (especially HEIC), missing worker canvas support and transparency cause errors. Ordinary `compress` never requests this conversion.
+
+For lossy audio or video, encode tracks externally and save the results in OPFS. Use `Media.audio('voice.m4a')` for AAC or `Media.video('clip.mp4', 'voice.m4a')` for separate video and audio tracks. Restore returns the prepared tracks. Your app handles muxing.
 
 ## Verify
 

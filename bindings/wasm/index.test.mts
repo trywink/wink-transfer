@@ -17,3 +17,28 @@ await api.compress({...Media.video('a.mp4'), codec: Codec.BROTLI9});
 await api.compress({...Media.png('a.png'), audio: 'b.m4a'});
 // @ts-expect-error memory management stays internal
 api.allocate(4);
+await api.compress(Media.png('a.png'), {codec: Codec.WEBP_LOSSLESS});
+await api.compress(Media.video('v.mp4', 'a.m4a'), {codec: Codec.BROTLI9});
+for (const factory of [Media.jpeg, Media.heic, Media.webp, Media.wav, Media.mov]) {
+  const media = factory('example');
+  await api.compress(media);
+  await api.compress(media, {codec: Codec.BROTLI9, receiver: [Codec.BROTLI9]});
+  await api.compress(media, {codec: Codec.ORIGINAL});
+  // @ts-expect-error PNG transforms do not apply to exact files
+  await api.compress(media, {codec: Codec.WEBP_LOSSLESS});
+}
+// @ts-expect-error Brotli requires separate audio for video
+await api.compress(Media.video('v.mp4'), {codec: Codec.BROTLI9});
+// @ts-expect-error PNG cannot use Brotli9
+await api.compress(Media.png('a.png'), {codec: Codec.BROTLI9});
+// @ts-expect-error bytes are not options
+await api.compress(Media.png('a.png'), new Uint8Array());
+await api.compressAsJpeg(Media.jpeg('a.jpg'), {quality: 0.7});
+await api.compressAsJpeg(Media.heic('a.heic'), {quality: 0.8});
+await api.compressAsJpeg(Media.webp('a.webp'), {quality: 0.9});
+// @ts-expect-error quality is required
+await api.compressAsJpeg(Media.webp('a.webp'));
+// @ts-expect-error lossy JPEG does not accept a video
+await api.compressAsJpeg(Media.mov('v.mov'), {quality: 0.8});
+// @ts-expect-error a lossy quality setting does not belong to automatic selection
+await api.compress(Media.jpeg('a.jpg'), {quality: 0.7});

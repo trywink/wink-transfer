@@ -113,7 +113,7 @@ impl Selection {
         let compatible = S::ORIGINAL
             | match kind {
                 1 => S::WEBP_LOSSLESS | S::DELTA_BROTLI6,
-                2 => S::BROTLI9,
+                2 | 4..=8 => S::BROTLI9,
                 3 if has_audio => S::BROTLI9,
                 0 | 3 => S::NONE,
                 _ => return Err(Error::Unsupported.into()),

@@ -11,7 +11,7 @@ assert.throws(()=>wink.unpack(new Uint8Array()));
 for(let i=0;i<50;i++) wink.pack(0,input);
 assert.deepEqual(decoded.main,input);
 console.log('WASM smoke passed');
-for (const kind of [1,2,3]) {
+for (const kind of [1,2,3,4,5,6,7,8]) {
   const main = new Uint8Array(4096).fill(42);
   const audio = kind === 3 ? new Uint8Array(1024).fill(15) : new Uint8Array();
   const packed = wink.compress(kind, main, audio);
@@ -24,7 +24,7 @@ for (const kind of [1,2,3]) {
   const bad = packed.slice(); bad[bad.length-1] ^= 1;
   assert.throws(() => wink.decompress(bad));
 }
-for (const kind of [-1,4,NaN,1.5]) assert.throws(() => wink.compress(kind,input));
+for (const kind of [-1,9,NaN,1.5]) assert.throws(() => wink.compress(kind,input));
 assert.throws(() => wink.compress(0,[]));
 assert.throws(() => wink.compress(2,input,input));
 assert.throws(() => wink.compress(1,new Uint8Array()));

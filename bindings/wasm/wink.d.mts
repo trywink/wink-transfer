@@ -1,5 +1,5 @@
-export declare const Kind: Readonly<{ RAW: 0; PNG: 1; AUDIO: 2; VIDEO: 3 }>;
-export type MediaKind = 0 | 1 | 2 | 3;
+export declare const Kind: Readonly<{ RAW: 0; PNG: 1; AUDIO: 2; VIDEO: 3; JPEG: 4; HEIC: 5; WEBP: 6; WAV: 7; MOV: 8 }>;
+export type MediaKind = typeof Kind[keyof typeof Kind];
 export declare const Codec: Readonly<{
   AUTO: 'auto'; ORIGINAL: 'original'; WEBP_LOSSLESS: 'webpLossless';
   DELTA_BROTLI6: 'deltaBrotli6'; BROTLI9: 'brotli9';
@@ -15,7 +15,7 @@ export type Media<T> = {
 } & (
   | { kind: 0; audio?: never; codec?: CommonCodec }
   | { kind: 1; audio?: never; codec?: CommonCodec | 'webpLossless' | 'deltaBrotli6' }
-  | { kind: 2; audio?: never; codec?: CommonCodec | 'brotli9' }
+  | { kind: 2 | 4 | 5 | 6 | 7 | 8; audio?: never; codec?: CommonCodec | 'brotli9' }
   | { kind: 3; audio?: T; codec?: CommonCodec }
   | { kind: 3; audio: T; codec: CommonCodec | 'brotli9' }
 );

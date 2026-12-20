@@ -11,7 +11,7 @@ pub struct Packet<'a> {
     pub original_audio: usize,
 }
 fn validate(kind: u32, codec: u8, m: usize, a: usize, om: usize, oa: usize) -> Result<()> {
-    if kind > 3 || codec > 3 {
+    if kind > 8 || codec > 3 {
         return Err(Error::Unsupported);
     }
     if m == 0 || om == 0 {
@@ -29,7 +29,8 @@ fn validate(kind: u32, codec: u8, m: usize, a: usize, om: usize, oa: usize) -> R
         0 => m == om && a == oa,
         1 | 2 => kind == 1 && m < om && a == 0 && oa == 0,
         3 => {
-            (kind == 2 && m < om && a == 0 && oa == 0) || (kind == 3 && m == om && a > 0 && a < oa)
+            (matches!(kind, 2 | 4..=8) && m < om && a == 0 && oa == 0)
+                || (kind == 3 && m == om && a > 0 && a < oa)
         }
         _ => false,
     };
@@ -178,6 +179,6 @@ mod tests {
         assert!(encode(1, 1, b"x", b"", 1, 0).is_err());
         assert!(encode(3, 3, b"x", b"", 1, 1).is_err());
         assert!(encode(2, 3, b"x", b"", MAX + 1, 0).is_err());
-        assert!(encode(4, 0, b"x", b"", 1, 0).is_err());
+        assert!(encode(9, 0, b"x", b"", 1, 0).is_err());
     }
 }

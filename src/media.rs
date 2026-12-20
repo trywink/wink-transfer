@@ -1,4 +1,4 @@
-//! Bounded Brotli encoding for opaque audio bytes.
+//! Bounded Brotli encoding for byte-exact media files.
 use crate::{Error, Result, MAX};
 use std::io::Write;
 

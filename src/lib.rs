@@ -32,7 +32,7 @@ pub enum Error {
 pub type Result<T> = std::result::Result<T, Error>;
 
 fn validate(kind: u32, input: &[u8], audio: &[u8]) -> Result<()> {
-    if kind > 3 {
+    if kind > 8 {
         return Err(Error::Unsupported);
     }
     if input.is_empty() || (kind != 3 && !audio.is_empty()) {
@@ -44,7 +44,8 @@ fn validate(kind: u32, input: &[u8], audio: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Media inputs are already encoded. Kinds 0/1/2/3 are raw/PNG/M4A/video.
+/// Media inputs are already encoded. Kinds 0/1/2/3 are raw/PNG/M4A/MP4.
+/// Kinds 4–8 preserve JPEG, HEIC, WebP, WAV and MOV files byte for byte.
 /// For video, pass the optional M4A separately. No codec runs across the ABI.
 pub fn pack(kind: u32, input: &[u8], audio: &[u8]) -> Result<Vec<u8>> {
     pack_with_codec(kind, Codec::Auto, CodecSupport::ALL, input, audio)
@@ -74,12 +75,12 @@ pub fn pack_with_codec(
 pub fn unpack(data: &[u8]) -> Result<(u32, Vec<u8>, Vec<u8>)> {
     let p = packet::decode(data)?;
     let (main, audio) = match (p.kind, p.codec) {
-        (0..=3, 0) => (p.main.to_vec(), p.audio.to_vec()),
+        (0..=8, 0) => (p.main.to_vec(), p.audio.to_vec()),
         (1, 1 | 2) => (
             image::decompress(p.codec, p.main, p.original_main)?,
             Vec::new(),
         ),
-        (2, 3) => (media::decompress(p.main, p.original_main)?, Vec::new()),
+        (2 | 4..=8, 3) => (media::decompress(p.main, p.original_main)?, Vec::new()),
         (3, 3) => (
             p.main.to_vec(),
             media::decompress(p.audio, p.original_audio)?,
