@@ -1,6 +1,10 @@
-# WNKT packet version 1
+# WNKT file format
 
-All integers are little endian u32. Fixed header is 36 bytes, immediately followed by main then audio, with no padding or trailing data.
+The file API selects the layout from the combined original size. All integer fields are little-endian. The decoder dispatches on the version byte, since a large input can produce a very small packet.
+
+## Single packet (up to 64 MiB)
+
+Unmarked fields are u32. Fixed header is 36 bytes, immediately followed by main then audio, with no padding or trailing data.
 
 | Offset | Field |
 |---|---|
@@ -32,11 +36,28 @@ CRC32 is accidental corruption detection, not authentication. Both original and 
 | 7 | WAV | 0, 3 |
 | 8 | MOV | 0, 3 |
 
-Kinds 4–8 extend the original v1 set. Older readers reject them even with codec 0. Confirm the peer supports the media kind separately from the codec mask. To preserve bytes for a legacy receiver, use raw and convey the media type separately.
-
 Kinds 2 and 4–8 use Brotli level 9 on the whole file when codec 3 is selected. Kind 3 leaves the video-only MP4 unchanged and applies the same operation to its optional M4A track. A single Brotli stream is expected for a compressed component. Reject any extra bytes or length mismatch.
 
 Image codec 1 and 2 start with ASCII WPI1, width and height in little-endian u32, then the channel count as one byte. Codec 1 carries a lossless WebP image in 8-bit RGB or RGBA. Codec 2 carries a Brotli level 6 stream for RGBA16. Compute wrapping differences from the previous pixel of the same channel, using zero at each row start, then apply signed 16-bit ZigZag. Store the low bytes of all samples in scanline order, then their high bytes. On decode reconstruct the original pixels and encode a PNG. The original size field refers to the source file, not the size of the re-encoded PNG. Ancillary chunks require untransformed transport in v1.
 
 Only standard Brotli windows are supported. WebP must use a simple RIFF envelope with exactly one VP8L chunk, correct declared lengths and zero padding for odd chunk sizes.
 The five bytes after the VP8L image header must be cd 55 20 22 02 in hexadecimal. This restricts the decoder to the pinned encoder transform prefix without a meta-Huffman map. Check this constraint in both directions.
+
+
+## Stream (more than 64 MiB)
+
+| Offset | Field |
+| --- | --- |
+| 0 | ASCII WNKT |
+| 4 | u8 version 2 |
+| 5 | Three zero bytes |
+| 8 | u32 media kind |
+| 12 | u64 original main length |
+| 20 | u64 original audio length |
+| 28 | u32 IEEE CRC32 over bytes 0 through 27 |
+
+The main file is nonempty. Only MP4 can carry a separate audio file. Split each file independently into 4 MiB blocks with only the final block possibly shorter. Write all main blocks followed by all audio blocks. Each block is a complete single packet with no sidecar. Its declared original length must equal the remaining track length capped at 4 MiB.
+
+PNG and MP4 main blocks use raw kind 0. The optional M4A uses kind 2. Other blocks use the outer kind. When an M4A is separate, selection applies only to that track. Each eligible block independently selects Brotli 9 or original. An explicit transform must succeed on every selected block.
+
+Finish with a u32 IEEE CRC32 over the complete 32-byte stream header followed by each 36-byte block header in order. Each block checksum covers its own payload. Reject missing or trailing bytes. Publish output only after successful validation. Memory-buffer APIs use the single-packet layout only.

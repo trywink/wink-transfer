@@ -224,7 +224,7 @@ fn file_and_size_follow_memory_including_failures() {
 
 #[cfg(unix)]
 #[test]
-fn file_limits_and_existing_outputs_take_priority() {
+fn large_files_check_receiver_support_and_existing_outputs() {
     use std::fs;
     use wink_transfer::{compress_file_with_codec, packet_size_with_codec, MAX};
     let temp = tempfile::tempdir().unwrap();
@@ -241,12 +241,12 @@ fn file_limits_and_existing_outputs_take_priority() {
     main.set_len(MAX as u64).unwrap();
     assert_eq!(
         packet_size_with_codec(3, Codec::WebpLossless, Support::NONE, &input, Some(&audio)),
-        Err(CodecError::Native(Error::Limit))
+        Err(CodecError::CodecUnavailable)
     );
     main.set_len(MAX as u64 + 1).unwrap();
     assert_eq!(
         compress_file_with_codec(2, Codec::Brotli9, Support::NONE, &input, None, &dest),
-        Err(CodecError::Native(Error::Limit))
+        Err(CodecError::CodecUnavailable)
     );
     assert!(!dest.exists());
     fs::write(&dest, b"keep").unwrap();

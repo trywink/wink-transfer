@@ -10,7 +10,7 @@ public typealias Codec = WinkTransferBridge.WinkTransfer.Codec
 public typealias CodecError = WinkTransferBridge.WinkTransfer.CodecError
 public typealias WinkError = WinkTransferBridge.WinkError
 
-/// A WNKT1 file. Received files are validated when restored.
+/// A WNKT file. Received files are validated when restored.
 public struct TransferPacket: Sendable, Equatable {
     public let file: URL
     public init(file: URL) { self.file = file }

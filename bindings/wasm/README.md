@@ -72,6 +72,12 @@ JPEG, HEIC, WebP, WAV and MOV preserve the entire file byte for byte. They suppo
 
 The caller owns all files. Remove generated files using `root.removeEntry(name)` after the last consumer finishes. Track `packet.name`, `restored.input` and any `restored.audio`. Obtain `root` with `await navigator.storage.getDirectory()`.
 
+## Large files
+
+Use the same file API for any size within your OPFS quota. Keep space for the source, packet and restored tracks. Combined inputs above 64 MiB stream in 4 MiB blocks.
+
+Large PNG and MP4 files travel unchanged. For MP4 with separate audio, codec selection applies to the audio track alone. Automatic selection can store individual blocks unchanged. Forced Brotli requires savings on every selected block, including the final partial block. The separate lossy JPEG operation still decodes a whole image before packaging.
+
 ## Opt in to a lossy JPEG
 
 ```js
@@ -86,3 +92,5 @@ For lossy audio or video, encode tracks externally and save the results in OPFS.
 ## Verify
 
 Run `tsc --strict --exactOptionalPropertyTypes --noEmit --module nodenext --lib es2022,dom bindings/wasm/index.test.mts` from the repository root. For a browser round trip, serve `index.worker.mjs` alongside the runtime, start it as a module worker and post the absolute WASM URL as a string. It replies with `passed` on success and removes its test files.
+
+For the large-file test, serve `stream.worker.mjs` the same way on a fresh test origin with 300 MiB free. It checks the 64 MiB boundary, a compressed WAV payload, malformed packets, failed compression cleanup and separate video and audio tracks. It reports the WAV packet size and SHA-256 digest.

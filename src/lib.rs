@@ -15,7 +15,7 @@ mod simd;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
-/// Maximum combined plain payload, excluding the packet header.
+/// Single-packet input limit. Larger files use a sequence of bounded frames.
 pub const MAX: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

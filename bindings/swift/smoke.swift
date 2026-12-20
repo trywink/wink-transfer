@@ -1,3 +1,8 @@
+// Linux smoke test from the repository root
+// CARGO_TARGET_DIR=target-linux cargo build --locked --release -j2
+// swiftc -I bindings/swift bindings/swift/WinkTransfer.swift bindings/swift/smoke.swift -L target-linux/release -lwink_transfer -o target-linux/swift-smoke
+// LD_LIBRARY_PATH="$PWD/target-linux/release${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" target-linux/swift-smoke
+
 import Foundation
 @main struct Smoke {
  static func main() throws {

@@ -5,7 +5,7 @@ import Darwin
 
 @available(macOS 13, iOS 16, *)
 extension WinkTransfer {
-    /// Playback capabilities, independent of the WNKT1 packet transforms.
+    /// Playback capabilities, independent of the WNKT packet transforms.
     public struct NativeReceiver: OptionSet, Sendable {
         public let rawValue: UInt8
         public init(rawValue: UInt8) { self.rawValue = rawValue }
@@ -287,8 +287,24 @@ extension WinkTransfer {
         let actual = try await asset.load(.duration)
         let videos = try await asset.loadTracks(withMediaType: .video)
         let audios = try await asset.loadTracks(withMediaType: .audio)
+        // A standalone M4A can report the encoded AAC extent, including
+        // encoder priming and the final padded frame. Check playable samples
+        // before discounting that excess. Keep movie and start checks intact.
+        var presentationDuration = actual
+        var playable: CMTime?
+        if videoRange == nil, audioRange != nil, actual.seconds > duration.seconds {
+            let sound = try AVAudioFile(forReading: url)
+            let rate = CMTimeScale(audio.rate)
+            let frames = CMTime(value: sound.length, timescale: rate)
+            let excess = (actual.seconds - frames.seconds) * Double(rate)
+            let paddingLimit = 2112.0 + 1024.0 // AAC priming plus one frame
+            if sound.fileFormat.sampleRate == Double(rate), (0...paddingLimit).contains(excess) {
+                presentationDuration = frames
+                playable = frames
+            }
+        }
         guard (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) > 0,
-              matches(CMTimeRange(start: .zero, duration: actual), CMTimeRange(start: .zero, duration: duration)),
+              matches(CMTimeRange(start: .zero, duration: presentationDuration), CMTimeRange(start: .zero, duration: duration)),
               videos.count == (videoRange == nil ? 0 : 1), audios.count == (audioRange == nil ? 0 : 1) else {
             throw PreparationError.invalidOutput
         }
@@ -304,7 +320,11 @@ extension WinkTransfer {
         }
         if let track = audios.first, let audioRange {
             let formats = try await track.load(.formatDescriptions)
-            guard matches(try await track.load(.timeRange), audioRange), !formats.isEmpty else {
+            var trackRange = try await track.load(.timeRange)
+            if let playable, CMTimeCompare(trackRange.duration, actual) == 0 {
+                trackRange.duration = playable
+            }
+            guard matches(trackRange, audioRange), !formats.isEmpty else {
                 throw PreparationError.invalidOutput
             }
             for format in formats {

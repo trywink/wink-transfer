@@ -40,6 +40,15 @@ final class LossyTests: XCTestCase {
     }
 
     func testWAV() async throws {
+        try await checkWAV(seconds: 1)
+    }
+
+    func testWAVWithAACPrimingAndPadding() async throws {
+        // Five seconds can occupy 5.12 seconds of encoded AAC packets.
+        try await checkWAV(seconds: 5)
+    }
+
+    private func checkWAV(seconds: Int) async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: false)
@@ -48,10 +57,11 @@ final class LossyTests: XCTestCase {
         do {
             let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1))
             let writer = try AVAudioFile(forWriting: source, settings: format.settings)
-            let pcm = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 48000))
-            pcm.frameLength = 48000
+            let frames = AVAudioFrameCount(seconds * 48000)
+            let pcm = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+            pcm.frameLength = frames
             let samples = try XCTUnwrap(pcm.floatChannelData)[0]
-            for i in 0..<48000 { samples[i] = 0.5 * sin(Float(i) * .pi / 50) }
+            for i in 0..<Int(frames) { samples[i] = 0.5 * sin(Float(i) * .pi / 50) }
             try writer.write(from: pcm)
         }
         let file = root.appendingPathComponent("packet")
@@ -59,6 +69,8 @@ final class LossyTests: XCTestCase {
         guard case let .audio(url, _) = try WinkTransfer.restore(packet, to: root.appendingPathComponent("out")) else {
             return XCTFail("Expected M4A")
         }
-        XCTAssertEqual(try AVAudioFile(forReading: url).fileFormat.sampleRate, 24000)
+        let audio = try AVAudioFile(forReading: url)
+        XCTAssertEqual(audio.fileFormat.sampleRate, 24000)
+        XCTAssertEqual(audio.length, AVAudioFramePosition(seconds * 24000))
     }
 }

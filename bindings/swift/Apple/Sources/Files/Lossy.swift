@@ -3,7 +3,7 @@ import ImageIO
 import UniformTypeIdentifiers
 import WinkTransferBridge
 
-/// Explicit recording or image conversion before creating a WNKT1 packet.
+/// Explicit recording or image conversion before creating a WNKT packet.
 public enum LossyCodec: Sendable {
     case jpeg(quality: Double)
     case aac32

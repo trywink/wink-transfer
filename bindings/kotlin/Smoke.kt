@@ -72,6 +72,39 @@ private fun exactFileChecks(root: File) {
     println("Typed exact-file round trips passed")
 }
 
+private fun largeFileCheck(root: File) {
+    // A synthetic WAV payload one byte past the single-packet threshold.
+    val source = File(root, "large.wav")
+    val block = ByteArray(64 * 1024) { 42 }
+    source.outputStream().use { out ->
+        repeat(1024) { out.write(block) }
+        out.write(42)
+    }
+    check(source.length() == 67_108_865L)
+    val packet = WinkTransfer.compress(Media.Wav(source), File(root, "large.wnkt"))
+    val restored = WinkTransfer.restore(packet, File(root, "large-restored"))
+    check(restored is Media.Wav && restored.audio == null && restored.main.length() == source.length())
+    val buffer = ByteArray(block.size)
+    restored.main.inputStream().use { input ->
+        val stream = java.io.DataInputStream(input)
+        repeat(1024) {
+            stream.readFully(buffer)
+            check(buffer.contentEquals(block))
+        }
+        check(stream.read() == 42 && stream.read() == -1)
+    }
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    packet.file.inputStream().use { input ->
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    val hash = digest.digest().joinToString("") { "%02x".format(it) }
+    println("WAV ${source.length()} bytes restored, packet ${packet.file.length()} bytes, SHA-256 $hash")
+}
+
 fun main() {
     val direct = java.nio.ByteBuffer.allocateDirect(6)
     direct.put(byteArrayOf(9, 1, 2, 3, 8, 7)).position(1).limit(4)
@@ -86,6 +119,7 @@ fun main() {
     try {
         codecChecks(root)
         exactFileChecks(root)
+        largeFileCheck(root)
         val input = File(root, "ñ 😀 source\n.bin").apply { writeBytes(ByteArray(10000) { 42 }) }
         val audio = File(root, "音声.bin").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         for (kind in 0..3) {

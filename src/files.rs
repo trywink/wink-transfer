@@ -1,5 +1,6 @@
 //! Path APIs for stable, local files in app-controlled directories.
 //! Unchanged data (in particular the video track) is streamed to staged output.
+mod streaming;
 use crate::{
     codec::Selection, image, media, packet, Codec, CodecError, CodecResult, CodecSupport, Error,
     Result, MAX,
@@ -90,7 +91,7 @@ pub fn compress_file(kind: u32, input: &Path, audio: Option<&Path>, output: &Pat
         .map_err(CodecError::for_auto)
 }
 
-/// Write a v1 packet using only encodings accepted by the receiver.
+/// Write a file packet using only encodings accepted by the receiver.
 pub fn compress_file_with_codec(
     kind: u32,
     codec: Codec,
@@ -102,7 +103,7 @@ pub fn compress_file_with_codec(
     prepare(kind, codec, supported, input, audio, Some(output)).map(|_| ())
 }
 
-/// Exact v1 length before encryption. Unchanged tracks use only file metadata.
+/// Exact packet length before encryption. Unchanged tracks use only file metadata.
 pub fn packet_size(kind: u32, input: &Path, audio: Option<&Path>) -> Result<usize> {
     packet_size_with_codec(kind, Codec::Auto, CodecSupport::ALL, input, audio)
         .map_err(CodecError::for_auto)
@@ -181,10 +182,13 @@ fn prepare(
     let target = output
         .map(|path| destination(path).map(|parent| (parent, path)))
         .transpose()?;
-    let mut main = Track::open(input, MAX)?;
+    let mut main = Track::open(input, usize::MAX)?;
     let mut side = audio
-        .map(|p| Track::open(p, MAX - main.original))
+        .map(|p| Track::open(p, usize::MAX - main.original))
         .transpose()?;
+    if main.original + side.as_ref().map_or(0, |t| t.original) > MAX {
+        return streaming::encode(kind, codec, supported, main, side, target);
+    }
     let selection = Selection::new(kind, side.is_some(), codec, supported)?;
     let wire = side.as_mut().unwrap_or(&mut main).encode(&selection)?;
     let side_len = side.as_ref().map_or(0, Track::len);
@@ -218,9 +222,22 @@ fn prepare(
 
 pub fn decompress_file(input: &Path, output_dir: &Path) -> Result<u32> {
     let parent = destination(output_dir)?;
-    let (mut src, len) = source(input, MAX + packet::HEADER)?;
+    let (mut src, len) = source(input, usize::MAX)?;
     let mut h = [0; packet::HEADER];
-    src.read_exact(&mut h)?;
+    src.read_exact(&mut h[..32])?;
+    if &h[..5] == b"WNKT\x02" {
+        return streaming::decode(
+            &mut src,
+            len,
+            h[..32].try_into().unwrap(),
+            parent,
+            output_dir,
+        );
+    }
+    if len > MAX + packet::HEADER {
+        return Err(Error::Limit);
+    }
+    src.read_exact(&mut h[32..])?;
     let (kind, codec, m, a, om, oa, expected) = packet::parse_header(&h)?;
     if packet::HEADER + m + a != len {
         return Err(Error::Invalid);

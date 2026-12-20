@@ -96,12 +96,23 @@ export class Wink {
     return this.unpack(input);
   }
   async compressPath(kind, input, audio, codec, receiver) {
+    if (receiver !== undefined) {
+      if (!Array.isArray(receiver)) throw TypeError('Expected receiver codec list');
+      receiver = [...receiver];
+    }
     const encode = this.#encoder(kind, codec, receiver);
     if (kind !== Kind.VIDEO && audio !== undefined) throw TypeError('Only video accepts an audio path');
     return this.paths(async (root, held, allocations, created) => {
       const a = await this.openInput(root, input, held);
       const b = audio === undefined ? null : await this.openInput(root, audio, held);
-      if (a.getSize() + (b?.getSize() ?? 0) > MAX_PAYLOAD_BYTES) throw RangeError('Payload too large');
+      const total = a.getSize() + (b?.getSize() ?? 0);
+      if (!Number.isSafeInteger(total)) throw new WinkError('limit');
+      if (total > MAX_PAYLOAD_BYTES) {
+        const main = b ? this.#encoder(Kind.RAW, Codec.ORIGINAL) : this.#encoder(blockKind(kind), codec, receiver);
+        const side = b && this.#encoder(Kind.AUDIO, codec, receiver);
+        return withOutput(root, created, output => writeStream(output, kind, a, b,
+          bytes => this.#packBytes(main, bytes), bytes => this.#packBytes(side, bytes)));
+      }
       const [ap, an] = this.readHandle(a, allocations);
       const [bp, bn] = b ? this.readHandle(b, allocations) : [0, 0];
       const out = this.alloc(8); allocations.push([out, 8]);
@@ -115,6 +126,11 @@ export class Wink {
   async decompressPath(input) {
     return this.paths(async (root, held, allocations, created) => {
       const h = await this.openInput(root, input, held);
+      if (h.getSize() >= 5) {
+        const prefix = readAt(h, 0, 5);
+        if (viewOf(prefix).getUint32(0, true) === MAGIC && prefix[4] === 2)
+          return restoreStream(root, created, h, packet => this.unpack(packet));
+      }
       if (h.getSize() > MAX_PAYLOAD_BYTES + 36) throw RangeError('Packet too large');
       const [p, n] = this.readHandle(h, allocations);
       const out = this.alloc(20); allocations.push([out, 20]);
@@ -235,4 +251,129 @@ export async function loadWink(source, imports = {}) {
   const bytes = typeof Response !== "undefined" && source instanceof Response ? await source.arrayBuffer() : source;
   const result = await WebAssembly.instantiate(bytes, imports);
   return new Wink(result.instance ?? result);
+}
+
+// WNKT2 framing for large OPFS files. Rust still encodes and verifies each WNKT1 block.
+const BLOCK = 4 * 1024 * 1024;
+const MAGIC = 0x544b4e57;
+const viewOf = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+const blockKind = kind => kind === Kind.PNG || kind === Kind.VIDEO ? Kind.RAW : kind;
+
+function crc32(bytes, previous = 0) {
+  let crc = ~previous;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return ~crc >>> 0;
+}
+
+function transferAt(handle, method, bytes, at) {
+  for (let offset = 0; offset < bytes.length;) {
+    const count = handle[method](bytes.subarray(offset), {at: at + offset});
+    if (!count) throw new WinkError('io');
+    offset += count;
+  }
+}
+function readAt(file, at, length) {
+  const bytes = new Uint8Array(length);
+  transferAt(file, 'read', bytes, at);
+  return bytes;
+}
+
+async function withOutput(root, created, run) {
+  const name = `wink-${crypto.randomUUID()}`;
+  return navigator.locks.request(`wink-output:${name}`, async () => {
+    try { await root.getFileHandle(name); throw new WinkError('exists'); }
+    catch (error) { if (error.name !== 'NotFoundError') throw error; }
+    const file = await root.getFileHandle(name, {create: true});
+    created.push(name);
+    const handle = await file.createSyncAccessHandle();
+    try {
+      await run(handle);
+      handle.flush();
+    } finally { handle.close(); }
+    return name;
+  });
+}
+
+function writeStream(file, kind, main, audio, encodeMain, encodeAudio) {
+  const header = new Uint8Array(32);
+  const fields = viewOf(header);
+  fields.setUint32(0, MAGIC, true);
+  header[4] = 2;
+  fields.setUint32(8, kind, true);
+  fields.setBigUint64(12, BigInt(main.getSize()), true);
+  fields.setBigUint64(20, BigInt(audio?.getSize() ?? 0), true);
+  fields.setUint32(28, crc32(header.subarray(0, 28)), true);
+  transferAt(file, 'write', header, 0);
+  let crc = crc32(header), position = header.length;
+  function track(source, encode) {
+    const length = source.getSize();
+    for (let at = 0; at < length; at += BLOCK) {
+      const packet = encode(readAt(source, at, Math.min(BLOCK, length - at)));
+      crc = crc32(packet.subarray(0, 36), crc);
+      if (!Number.isSafeInteger(position + packet.length + 4)) throw new WinkError('limit');
+      transferAt(file, 'write', packet, position);
+      position += packet.length;
+    }
+  }
+  track(main, encodeMain);
+  if (audio) track(audio, encodeAudio);
+  const trailer = new Uint8Array(4);
+  viewOf(trailer).setUint32(0, crc, true);
+  transferAt(file, 'write', trailer, position);
+}
+
+function requireValid(condition) {
+  if (!condition) throw new WinkError('invalid');
+}
+
+async function restoreStream(root, created, source, decode) {
+  const size = source.getSize();
+  requireValid(Number.isSafeInteger(size) && size >= 36);
+  const header = readAt(source, 0, 32);
+  const fields = viewOf(header);
+  const kind = fields.getUint32(8, true);
+  const mainSize = Number(fields.getBigUint64(12, true));
+  const audioSize = Number(fields.getBigUint64(20, true));
+  requireValid(fields.getUint32(0, true) === MAGIC && fields.getUint32(4, true) === 2 &&
+    fields.getUint32(28, true) === crc32(header.subarray(0, 28)) &&
+    kind <= Kind.MOV && mainSize > 0 && (!audioSize || kind === Kind.VIDEO) &&
+    Number.isSafeInteger(mainSize + audioSize) && mainSize + audioSize > MAX_PAYLOAD_BYTES);
+
+  // The exclusive OPFS handle keeps the packet stable between the two passes.
+  // Check all framing and the trailer before decoding or creating any output.
+  let position = 32, crc = crc32(header);
+  function track(length, expected, output) {
+    for (let at = 0; at < length; at += BLOCK) {
+      requireValid(position <= size - 40);
+      const inner = readAt(source, position, 36);
+      const view = viewOf(inner);
+      const encoded = view.getUint32(12, true);
+      const original = Math.min(BLOCK, length - at);
+      requireValid(view.getUint32(0, true) === MAGIC && inner[4] === 1 &&
+        view.getUint16(6, true) === 0 && view.getUint32(8, true) === expected &&
+        view.getUint32(16, true) === 0 && view.getUint32(20, true) === original &&
+        view.getUint32(24, true) === 0 && view.getUint32(28, true) === 0 &&
+        encoded > 0 && encoded <= size - position - 40 &&
+        (inner[5] === 0 ? encoded === original :
+          inner[5] === 3 && expected !== Kind.RAW && encoded < original));
+      if (output) {
+        const result = decode(readAt(source, position, 36 + encoded));
+        requireValid(result.main.length === original && result.kind === expected && !result.audio.length);
+        transferAt(output, 'write', result.main, at);
+      } else {
+        crc = crc32(inner, crc);
+      }
+      position += 36 + encoded;
+    }
+  }
+  track(mainSize, blockKind(kind));
+  track(audioSize, Kind.AUDIO);
+  requireValid(position === size - 4 && viewOf(readAt(source, position, 4)).getUint32(0, true) === crc);
+  position = 32;
+  const main = await withOutput(root, created, output => track(mainSize, blockKind(kind), output));
+  const audio = audioSize ? await withOutput(root, created, output => track(audioSize, Kind.AUDIO, output)) : undefined;
+  return {kind, main, audio};
 }

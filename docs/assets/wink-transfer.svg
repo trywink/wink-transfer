@@ -1,13 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 116" width="116" height="116">
-  <title>Wink Transfer</title>
-  <g>
-    <path d="M11 8 H70 C82 8 92 18 92 30 V70 C92 82 82 92 70 92 H30 C18 92 8 82 8 70 V11 Q8 8 11 8 Z" fill="#FFF6EF"/>
-    <g transform="translate(51 51) scale(0.66) translate(-50 -50)"><path d="M20 33 Q24 56 33 67 Q39 50 48 40 Q54 56 63 67 Q67 57 70 49" fill="none" stroke="#16161D" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="77" cy="32" r="9" fill="#FF3D8B"/>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192" role="img" aria-labelledby="title">
+  <title id="title">Wink Transfer</title>
+  <defs>
+    <mask id="badge">
+      <rect width="192" height="192" fill="white"/>
+      <circle cx="153" cy="153" r="39" fill="black"/>
+    </mask>
+  </defs>
+  <g mask="url(#badge)">
+    <path d="M17 7H127C152 7 172 27 172 52V162Q172 172 162 172H52C27 172 7 152 7 127V17Q7 7 17 7Z" fill="#16161D" stroke="#FFF6EF" stroke-width="2"/>
+    <path d="M39 62Q46 96 62 122Q72 93 86 76Q96 105 112 122Q120 105 125 90" fill="none" stroke="#FFF6EF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="137" cy="57" r="13" fill="#FF3D8B"/>
   </g>
-  <circle cx="87" cy="87" r="25" fill="#16161D"/>
-  <circle cx="87" cy="87" r="22" fill="#FF3D8B"/>
-  <path d="M75 82h23l-6-6m7 16H76l6 6" fill="none" stroke="#16161D"
-        stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="153" cy="153" r="33" fill="#FF3D8B"/>
+  <path d="M136 145H170L161 136M170 161H136L145 170" fill="none" stroke="#16161D" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

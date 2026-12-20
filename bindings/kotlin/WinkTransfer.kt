@@ -51,7 +51,7 @@ object WinkTransfer {
         }
     }
 
-    /** A local WNKT1 file. Its contents are checked when restored. */
+    /** A local transfer packet. Its contents are checked when restored. */
     data class TransferPacket(val file: java.io.File)
 
     @JvmStatic @JvmName("compressToPacket")

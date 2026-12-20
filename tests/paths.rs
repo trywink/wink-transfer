@@ -123,7 +123,7 @@ fn failures_leave_no_outputs_or_staging_files() {
     assert_eq!(names(&t.0), before);
 }
 #[test]
-fn empty_and_oversized_inputs_are_rejected() {
+fn empty_inputs_are_rejected_and_large_files_stream() {
     let t = Temp::new();
     let input = t.p("input");
     let output = t.p("output");
@@ -135,8 +135,13 @@ fn empty_and_oversized_inputs_are_rejected() {
         .unwrap()
         .set_len(MAX as u64 + 1)
         .unwrap();
-    assert!(compress_file(0, &input, None, &output).is_err());
+    let n = wink_transfer::packet_size(0, &input, None).unwrap();
+    assert_eq!(n, MAX + 1 + 36 * 18);
     assert!(!output.exists());
+    compress_file(0, &input, None, &output).unwrap();
+    assert_eq!(fs::metadata(&output).unwrap().len(), n as u64);
+    assert_eq!(decompress_file(&output, &t.p("out")).unwrap(), 0);
+    assert_eq!(fs::metadata(t.p("out/main")).unwrap().len(), MAX as u64 + 1);
 }
 #[cfg(unix)]
 #[test]
@@ -242,4 +247,78 @@ fn streamed_packet_matches_memory_and_checks_tail() {
     let before = names(dir.path());
     assert!(wink_transfer::decompress_file(&path("packet"), &path("bad")).is_err());
     assert_eq!(before, names(dir.path()));
+}
+
+#[test]
+fn stream_boundary_sidecar_and_frame_checks() {
+    use std::io::{Read, Seek, SeekFrom, Write};
+    use wink_transfer::{compress_file_with_codec, packet_size, Codec, CodecSupport};
+    let t = Temp::new();
+    let video = t.p("video");
+    let audio = t.p("audio");
+    let packet = t.p("packet");
+    let out = t.p("out");
+    let mut movie = fs::File::create(&video).unwrap();
+    movie.set_len(MAX as u64).unwrap();
+    movie.write_all(b"first").unwrap();
+    movie.seek(SeekFrom::Start(MAX as u64 - 4)).unwrap();
+    movie.write_all(b"last").unwrap();
+    drop(movie);
+    assert_eq!(packet_size(3, &video, None).unwrap(), MAX + 36);
+    fs::write(&audio, [42; 4096]).unwrap();
+    let size = packet_size(3, &video, Some(&audio)).unwrap();
+    compress_file_with_codec(
+        3,
+        Codec::Brotli9,
+        CodecSupport::BROTLI9,
+        &video,
+        Some(&audio),
+        &packet,
+    )
+    .unwrap();
+    assert_eq!(fs::metadata(&packet).unwrap().len(), size as u64);
+    assert_eq!(decompress_file(&packet, &out).unwrap(), 3);
+    assert_eq!(fs::read(out.join("audio")).unwrap(), vec![42; 4096]);
+    let mut main = fs::File::open(out.join("main")).unwrap();
+    let mut buf = [0; 5];
+    main.read_exact(&mut buf).unwrap();
+    assert_eq!(&buf, b"first");
+    main.seek(SeekFrom::End(-4)).unwrap();
+    main.read_exact(&mut buf[..4]).unwrap();
+    assert_eq!(&buf[..4], b"last");
+    let before = names(&t.0);
+    let mut f = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&packet)
+        .unwrap();
+    for at in [5, 12, 28, 32 + 8, 32 + 20, 32 + 36, size as u64 - 1] {
+        let mut b = [0];
+        f.seek(SeekFrom::Start(at)).unwrap();
+        f.read_exact(&mut b).unwrap();
+        f.seek(SeekFrom::Start(at)).unwrap();
+        f.write_all(&[b[0] ^ 1]).unwrap();
+        assert!(decompress_file(&packet, &t.p("bad")).is_err());
+        assert_eq!(names(&t.0), before);
+        f.seek(SeekFrom::Start(at)).unwrap();
+        f.write_all(&b).unwrap();
+    }
+    for bytes in [size + 1, size - 1, 31] {
+        f.set_len(bytes as u64).unwrap();
+        assert!(decompress_file(&packet, &t.p("bad")).is_err());
+        assert_eq!(names(&t.0), before);
+    }
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn size_handles_multi_gib_files_without_reading_payload() {
+    let t = Temp::new();
+    let path = t.p("large");
+    let len = (1_u64 << 32) + 1;
+    fs::File::create(&path).unwrap().set_len(len).unwrap();
+    assert_eq!(
+        wink_transfer::packet_size(3, &path, None).unwrap() as u64,
+        len + 36 * 1026
+    );
 }

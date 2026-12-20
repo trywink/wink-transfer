@@ -1,10 +1,10 @@
 # Kotlin/JVM
 
-Build the JAR and native library together on macOS or Linux. Use a JDK with JNI headers, Kotlin, a C compiler and Rust with Cargo. Set `JAVA_HOME` to the JDK and put `kotlinc` on your path or set `KOTLINC` to its executable.
+Use typed files to create and restore packets on macOS or Linux. Inputs above 64 MiB combined stream in 4 MiB blocks.
 
 ## Run the example
 
-From the repository root, build and run the [Gradle example](example/src/main/kotlin/Main.kt) with JDK 21 and Gradle 8.14.3.
+Install JDK 21, Gradle 8.14.3, Kotlin, a C compiler and Rust with Cargo. Set `JAVA_HOME` to the JDK and put `kotlinc` on your path. Run the [example](example/src/main/kotlin/Main.kt) from the repository root.
 
 ```sh
 ./bindings/kotlin/build.sh
@@ -74,7 +74,7 @@ fun encodeMovie(ffmpeg: File, source: File, output: File) =
     DesktopTransfer(ffmpeg).compress(Media.Mov(source), output, profile = LossyProfile.H264Mp4)
 ```
 
-**Restoring a lossy packet returns the converted file.** Keep the original separately. The adapter packages the derivative with `Codec.Original`. Automatic compression never selects these profiles.
+**Restoring a lossy packet returns the converted file.** Keep the original separately. Automatic compression never selects these profiles.
 
 | Profile | Source | Restored file |
 | --- | --- | --- |
@@ -82,7 +82,9 @@ fun encodeMovie(ffmpeg: File, source: File, output: File) =
 | `AacM4a` | WAV | `Media.Audio`, AAC at 128 kb/s in M4A |
 | `H264Mp4` | MOV | `Media.Video`, H.264 via libx264 at CRF 23, padded to even dimensions, first audio track if present as AAC at 128 kb/s in the MP4 |
 
-Conversion can change colors and discard metadata and additional tracks. The source must be readable by the installed FFmpeg build. A profile mismatch throws `WinkTransfer.CodecUnavailable`. A missing executable, failed conversion or 120-second timeout throws `DesktopTransfer.TranscodeFailed`. The converted file must fit the 64 MiB input limit. On macOS, run `./bindings/kotlin/desktop-smoke.sh` after building to verify all five conversions with FFmpeg, ffprobe, cwebp and sips.
+HEIC requires a matching `ffprobe` beside `ffmpeg` with stream group support (tested with FFmpeg 9.0.1). The adapter checks the full image dimensions before packaging. It rejects ambiguous layouts and incomplete tile grids with `DesktopTransfer.TranscodeFailed`.
+
+Conversion can change colors and discard metadata and additional tracks. The source must be readable by the installed FFmpeg build. A profile mismatch throws `WinkTransfer.CodecUnavailable`. A missing executable, failed conversion or 120-second timeout throws `DesktopTransfer.TranscodeFailed`.
 
 ## Android
 

@@ -7,7 +7,7 @@ public enum WinkTransfer {
     public enum CodecError: Error, Equatable {
         /// The input, profile or receiver excludes the requested codec.
         case codecUnavailable
-        /// The requested WNKT1 transform did not shrink its payload.
+        /// The requested WNKT transform did not shrink its payload.
         case noGain
     }
 
@@ -164,7 +164,7 @@ extension WinkTransfer {
         }
     }
 
-    /// WNKT1 transforms the recipient can decode. An empty set allows none.
+    /// WNKT transforms the recipient can decode. An empty set allows none.
     public struct Receiver: OptionSet, Sendable {
         public let rawValue: UInt32
         public init(rawValue: UInt32) { self.rawValue = rawValue }
@@ -200,7 +200,7 @@ extension WinkTransfer {
         case auto, original, webPLossless, deltaBrotli6, brotli9
     }
 
-    /// A one-call WNKT1 compression request. Restoring a packet still returns Media.
+    /// A one-call WNKT compression request. Restoring a packet still returns Media.
     public struct Selection<Source> {
         fileprivate let media: Media<Source>
         fileprivate let codec: UInt32
