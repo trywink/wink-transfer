@@ -12,14 +12,14 @@ final class FileTests: XCTestCase {
         let voice = root.appendingPathComponent("voice")
         try Data([1, 2, 3]).write(to: source)
         try Data(repeating: 8, count: 4096).write(to: voice)
-        let media = Media.videoWithAudio(source, audio: voice, codec: .brotli9)
+        let media = Media.videoWithAudio(source, audio: voice)
         let file = root.appendingPathComponent("packet")
-        let packet = try WinkTransfer.compress(media, to: file)
+        let packet = try WinkTransfer.compress(media, to: file, codec: .brotli9)
         XCTAssertEqual(packet, TransferPacket(file: file))
-        XCTAssertEqual(try WinkTransfer.packetSize(for: media), try Int64(Data(contentsOf: file).count))
-        XCTAssertThrowsError(try WinkTransfer.compress(media, to: file))
+        XCTAssertEqual(try WinkTransfer.packetSize(for: media, codec: .brotli9), try Int64(Data(contentsOf: file).count))
+        XCTAssertThrowsError(try WinkTransfer.compress(media, to: file, codec: .brotli9))
         let directory = root.appendingPathComponent("out")
-        guard case let .videoWithAudio(video, audio, _) = try WinkTransfer.restore(packet, to: directory) else {
+        guard case let .videoWithAudio(video, audio) = try WinkTransfer.restore(packet, to: directory) else {
             return XCTFail("Missing audio")
         }
         XCTAssertEqual(try Data(contentsOf: source), try Data(contentsOf: video))
@@ -40,7 +40,8 @@ extension FileTests {
             "iVBORw0KGgoAAAANSUhEUgAAAIAAAAAgCAIAAABVQOdyAAAAeUlEQVR4Ae3WQQ0AIRAEwbWAFrTg3wq46AeV3H+S2Uwds/bxhQ1MmC36NeAAMQAO4AB//4QswAIswGskbABBCEJQOEDRCEIQgjgQNoAgBCEoHKBoBCEIQRwIG0AQghAUDlA0ghCEIA6EDSAIQQgKBygaQQhCEAfCBi5sHpCIp1sgLwAAAABJRU5ErkJggg=="))
         try rgb.write(to: source)
         let size = try WinkTransfer.packetSize(for: .png(source), codec: .webPLossless)
-        XCTAssertEqual(size, try WinkTransfer.packetSize(for: .png(source, codec: .webPLossless)))
+        XCTAssertEqual(try WinkTransfer.packetSize(for: .png(source)),
+                       try WinkTransfer.packetSize(for: .png(source), codec: .default))
         let packet = try WinkTransfer.compress(.png(source), to: file, codec: .webPLossless)
         let data = try Data(contentsOf: packet.file)
         XCTAssertEqual(Int64(data.count), size)

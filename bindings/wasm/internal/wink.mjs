@@ -415,24 +415,33 @@ async function prepareJpeg(file, kind, quality) {
   } finally { image.close(); }
 }
 
+function fileMedia(media) {
+  if (!media || typeof media !== 'object') throw TypeError('Expected a media file');
+  if ('codec' in media || 'receiver' in media)
+    throw TypeError('Pass codec and receiver in the second argument of compress');
+  return media;
+}
+
 export async function openFiles(url) {
   const response = await fetch(url);
   if (!response.ok) throw Error(`Could not load Wink Transfer (HTTP ${response.status})`);
   const core = await loadWink(response);
   return Object.freeze({
-    async compress({kind, input, audio, codec, receiver}, options = {}) {
+    async compress(media, options = {}) {
+      const {kind, input, audio} = fileMedia(media);
       if (!options || typeof options !== 'object' || Array.isArray(options) || ArrayBuffer.isView(options)
           || options instanceof ArrayBuffer || Object.keys(options).some(key => key !== 'codec' && key !== 'receiver'))
         throw TypeError('Expected codec and receiver options');
-      const {codec: selection = codec, receiver: capabilities = receiver} = options;
+      const {codec, receiver} = options;
       if (!kinds.has(kind)) throw TypeError('Invalid media kind');
       const name = await core.compress({
         kind: kinds.get(kind), input: leaf(input), audio: audio === undefined ? undefined : leaf(audio),
-        codec: selection, receiver: capabilities,
+        codec, receiver,
       });
       return name;
     },
-    async compressAsJpeg({kind, input, audio}, {quality} = {}) {
+    async compressAsJpeg(media, {quality} = {}) {
+      const {kind, input, audio} = fileMedia(media);
       if (![MediaKind.JPEG, MediaKind.HEIC, MediaKind.WEBP].includes(kind) || audio !== undefined)
         throw TypeError('Expected JPEG, HEIC or WebP input');
       if (!Number.isFinite(quality) || quality < 0 || quality > 1)

@@ -17,7 +17,7 @@ async function verify(url) {
       await writer.close();
     }
     for (const media of [Media.raw(input), Media.png(input), Media.audio(input), Media.video(input, audio)]) {
-      const packet = await api.compress({...media, codec: Codec.UNCOMPRESSED});
+      const packet = await api.compress(media, {codec: Codec.UNCOMPRESSED});
       const restored = await api.restore(TransferPacket.open(remember(packet.name)));
       remember(restored.input);
       if (restored.audio) remember(restored.audio);
@@ -73,7 +73,11 @@ async function verify(url) {
       catch (error) { if (error instanceof RangeError) continue; throw error; }
       throw Error('Invalid JPEG quality accepted');
     }
-    for (const run of [() => api.compress(Media.png(input), new Uint8Array(1)),
+    for (const run of [() => api.compress({...Media.png(input), codec: Codec.DEFAULT}),
+                       () => api.compress({...Media.wav(input), receiver: [Codec.UNCOMPRESSED]}),
+                       () => api.compress({...Media.png(input), codec: undefined}, {codec: Codec.DEFAULT}),
+                       () => api.compressAsJpeg({...Media.webp(picture), receiver: []}, {quality: 0.8}),
+                       () => api.compress(Media.png(input), new Uint8Array(1)),
                        () => api.compress({kind: 'raw', input: new Uint8Array(1)}),
                        () => api.restore(new Uint8Array(1)), () => TransferPacket.open('../file')]) {
       try { await run(); } catch (error) { if (error instanceof TypeError) continue; throw error; }

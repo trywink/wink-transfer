@@ -75,7 +75,7 @@ func run() throws {
             let file = folder.appendingPathComponent(sample.id + ".wnkt")
             do {
                 if args[2] == "encode" {
-                    _ = try WinkTransfer.compress(sample.media, to: file)
+                    _ = try WinkTransfer.compress(sample.media, to: file, codec: .default)
                 } else {
                     let packet = TransferPacket(file: file)
                     try sample.verify(WinkTransfer.restore(packet, to: restored.appendingPathComponent(sample.id)))

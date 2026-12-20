@@ -81,7 +81,7 @@ Use `TransferPacket.open('received.wnkt')` to reference a packet saved by anothe
 | AAC in M4A | `Media.audio('voice.m4a')` |
 | Prepared MP4 track with optional separate audio | `Media.video('clip.mp4', 'voice.m4a')` |
 
-Automatic selection is the default. Import `Codec` alongside `Media` to choose a codec or restrict selection to codecs supported by the receiver.
+`Media` describes the input file and any separate audio track. Omit the second argument for automatic selection. To choose a codec or restrict selection to the receiver’s capabilities, import `Codec` alongside `Media` and pass options as the second argument of `compress`. Passing `codec` or `receiver` on the media object raises a `TypeError`.
 
 ```js
 const packet = await transfer.compress(Media.png('capture.png'), {

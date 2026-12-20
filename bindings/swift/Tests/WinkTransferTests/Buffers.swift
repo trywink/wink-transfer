@@ -116,3 +116,72 @@ extension WinkTransfer {
         }
     }
 }
+
+// Per-format fixtures for the memory ABI tests.
+extension WinkTransfer {
+    enum RawCodec: Sendable, Equatable {
+        case `default`, uncompressed
+    }
+
+    enum PNGCodec: Sendable, Equatable {
+        case `default`, uncompressed, webPLossless, deltaBrotli6
+    }
+
+    enum AudioCodec: Sendable, Equatable {
+        case `default`, uncompressed, brotli9
+    }
+}
+
+extension WinkTransfer.RawCodec {
+    var value: UInt32 {
+        switch self {
+        case .default: return WT_CODEC_AUTO
+        case .uncompressed: return WT_CODEC_ORIGINAL
+        }
+    }
+}
+
+extension WinkTransfer.PNGCodec {
+    var value: UInt32 {
+        switch self {
+        case .default: return WT_CODEC_AUTO
+        case .uncompressed: return WT_CODEC_ORIGINAL
+        case .webPLossless: return WT_CODEC_WEBP_LOSSLESS
+        case .deltaBrotli6: return WT_CODEC_DELTA_BROTLI6
+        }
+    }
+}
+
+extension WinkTransfer.AudioCodec {
+    var value: UInt32 {
+        switch self {
+        case .default: return WT_CODEC_AUTO
+        case .uncompressed: return WT_CODEC_ORIGINAL
+        case .brotli9: return WT_CODEC_BROTLI9
+        }
+    }
+}
+
+extension WinkTransfer.Selection {
+    static func raw(_ input: Source, codec: WinkTransfer.RawCodec) -> Self {
+        Self(media: .raw(input), codec: codec.value)
+    }
+
+    static func png(_ input: Source, codec: WinkTransfer.PNGCodec) -> Self {
+        Self(media: .png(input), codec: codec.value)
+    }
+
+    static func audio(_ input: Source, codec: WinkTransfer.AudioCodec) -> Self {
+        Self(media: .audio(input), codec: codec.value)
+    }
+
+    /// A video without separate audio is always carried unchanged.
+    static func video(_ input: Source, codec: WinkTransfer.RawCodec) -> Self {
+        Self(media: .video(input), codec: codec.value)
+    }
+
+    /// The codec applies only to the separate audio track.
+    static func video(_ input: Source, audio: Source, codec: WinkTransfer.AudioCodec) -> Self {
+        Self(media: .video(input, audio: audio), codec: codec.value)
+    }
+}

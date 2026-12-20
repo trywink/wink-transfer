@@ -16,7 +16,7 @@ func pngRoundTrip() throws {
     let packet = try WinkTransfer.compress(.png(image), to: root.appendingPathComponent("image.wnkt"))
     let restored = try WinkTransfer.restore(packet, to: root.appendingPathComponent("restored"))
 
-    guard case let .png(output, _) = restored else {
+    guard case let .png(output) = restored else {
         Issue.record("Expected a PNG")
         return
     }

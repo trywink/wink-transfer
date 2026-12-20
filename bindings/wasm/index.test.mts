@@ -3,16 +3,25 @@ const api = await loadWinkTransfer('./wink_transfer.wasm');
 const packet = await api.compress(Media.png('capture.png'));
 const restored: Media = await api.restore(packet);
 await api.restore(TransferPacket.open(packet.name));
-await api.compress({...Media.video('a.mp4', 'b.m4a'), codec: Codec.BROTLI9});
-await api.compress({...Media.png('a.png'), receiver: [Codec.UNCOMPRESSED]});
+await api.compress(Media.video('a.mp4', 'b.m4a'), {codec: Codec.BROTLI9});
+await api.compress(Media.png('a.png'), {receiver: [Codec.UNCOMPRESSED]});
 // @ts-expect-error input must be an OPFS filename
 Media.png(new Uint8Array());
 // @ts-expect-error a filename is not a packet
 await api.restore('packet');
 // @ts-expect-error a byte array is not a packet
 await api.restore(new Uint8Array());
-// @ts-expect-error Brotli requires an audio track
-await api.compress({...Media.video('a.mp4'), codec: Codec.BROTLI9});
+const misplaced = {...Media.png('a.png'), codec: Codec.WEBP_LOSSLESS};
+// @ts-expect-error a Media value describes files only
+const invalid: Media = misplaced;
+// @ts-expect-error a valid codec must still be passed separately
+await api.compress(misplaced);
+// @ts-expect-error a second options object cannot override misplaced options
+await api.compress(misplaced, {codec: Codec.DEFAULT});
+// @ts-expect-error receiver belongs in the second argument
+await api.compress({...Media.wav('a.wav'), receiver: [Codec.UNCOMPRESSED]});
+// @ts-expect-error JPEG preparation also requires file-only Media
+await api.compressAsJpeg({...Media.webp('a.webp'), codec: Codec.DEFAULT}, {quality: 0.8});
 // @ts-expect-error PNG cannot carry a separate audio track
 await api.compress({...Media.png('a.png'), audio: 'b.m4a'});
 // @ts-expect-error memory management stays internal

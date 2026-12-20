@@ -67,7 +67,7 @@ final class LossyTests: XCTestCase {
         }
         let file = root.appendingPathComponent("packet")
         let packet = try await WinkTransfer.compressLossy(.wav(source), to: file, codec: .aac32)
-        guard case let .audio(url, _) = try WinkTransfer.restore(packet, to: root.appendingPathComponent("out")) else {
+        guard case let .audio(url) = try WinkTransfer.restore(packet, to: root.appendingPathComponent("out")) else {
             return XCTFail("Expected M4A")
         }
         let audio = try AVAudioFile(forReading: url)

@@ -24,7 +24,13 @@ export declare class TransferPacket {
   static open(name: string): TransferPacket;
 }
 
-type Track<K extends MediaKind> = { readonly kind: K; readonly input: string };
+type Track<K extends MediaKind> = {
+  readonly kind: K;
+  readonly input: string;
+  // Reject misplaced options even when the caller passes a variable or a spread.
+  readonly codec?: never;
+  readonly receiver?: never;
+};
 type Single<K extends MediaKind> = Track<K> & { readonly audio?: never };
 type Video = Track<MediaKind.VIDEO> & { readonly audio: string };
 type Exact = MediaKind.JPEG | MediaKind.HEIC | MediaKind.WEBP | MediaKind.WAV | MediaKind.MOV;
@@ -35,11 +41,11 @@ type Options<C extends Codec = never> = {
 };
 
 export type Media =
-  | (Single<MediaKind.RAW> & Options)
-  | (Single<MediaKind.PNG> & Options<Codec.WEBP_LOSSLESS | Codec.DELTA_BROTLI6>)
-  | (Single<MediaKind.AUDIO | Exact> & Options<Codec.BROTLI9>)
-  | (Single<MediaKind.VIDEO> & Options)
-  | (Video & Options<Codec.BROTLI9>);
+  | Single<MediaKind.RAW>
+  | Single<MediaKind.PNG>
+  | Single<MediaKind.AUDIO | Exact>
+  | Single<MediaKind.VIDEO>
+  | Video;
 
 export declare const Media: {
   readonly raw: (input: string) => Track<MediaKind.RAW>;
@@ -57,9 +63,9 @@ export declare const Media: {
 };
 export interface WinkTransfer {
   compress(media: Media, options?: Options): Promise<TransferPacket>;
-  compress(media: Single<MediaKind.PNG> & Options<Codec.WEBP_LOSSLESS | Codec.DELTA_BROTLI6>,
+  compress(media: Single<MediaKind.PNG>,
     options: Options<Codec.WEBP_LOSSLESS | Codec.DELTA_BROTLI6>): Promise<TransferPacket>;
-  compress(media: (Single<MediaKind.AUDIO | Exact> | Video) & Options<Codec.BROTLI9>,
+  compress(media: Single<MediaKind.AUDIO | Exact> | Video,
     options: Options<Codec.BROTLI9>): Promise<TransferPacket>;
   /** Lossy. Restoring this packet produces a JPEG derivative. */
   compressAsJpeg(media: Single<MediaKind.JPEG | MediaKind.HEIC | MediaKind.WEBP>,

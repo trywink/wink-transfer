@@ -42,7 +42,7 @@ func roundTrip(imageURL: URL, packetURL: URL, newDirectoryURL: URL) throws -> Me
 }
 ```
 
-Send `packet.file` with your transport. On receipt, pass `TransferPacket(file: receivedURL)` to `restore`. Match `case let .png(file, _)` to get the image URL.
+Send `packet.file` with your transport. On receipt, pass `TransferPacket(file: receivedURL)` to `restore`. Match `case let .png(file)` to get the image URL.
 
 ## Choose a codec
 
@@ -54,7 +54,7 @@ Send `packet.file` with your transport. On receipt, pass `TransferPacket(file: r
 | `.videoWithAudio(movie, audio: voice)` | `.brotli9` on the separate M4A track |
 | `.video(movie)`, `.raw(file)` | None |
 
-Omit `codec:` for automatic selection. To force a codec, use the same options and unchanged files for measurement and compression.
+Use `Media` to identify the files. Both `compress` and `packetSize` use `codec: .default` when you omit the argument. To force a codec, use the same options and unchanged files for measurement and compression.
 
 ```swift
 let peer: Receiver = [.uncompressed, .webPLossless]

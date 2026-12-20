@@ -154,7 +154,7 @@ extension WinkTransfer {
         let media: Media<Source>
         let codec: UInt32
 
-        package func applying(_ choice: Codec) throws -> Self {
+        package static func make(_ media: Media<Source>, codec choice: Codec) throws -> Self {
             let value: UInt32
             switch (media, choice) {
             case (_, .default): value = WT_CODEC_AUTO
@@ -168,48 +168,6 @@ extension WinkTransfer {
             default: throw CodecError.codecUnavailable
             }
             return Self(media: media, codec: value)
-        }
-
-        package static func jpeg(_ input: Source) -> Self {
-            Self(media: .jpeg(input), codec: WT_CODEC_AUTO)
-        }
-
-        package static func heic(_ input: Source) -> Self {
-            Self(media: .heic(input), codec: WT_CODEC_AUTO)
-        }
-
-        package static func webp(_ input: Source) -> Self {
-            Self(media: .webp(input), codec: WT_CODEC_AUTO)
-        }
-
-        package static func wav(_ input: Source) -> Self {
-            Self(media: .wav(input), codec: WT_CODEC_AUTO)
-        }
-
-        package static func mov(_ input: Source) -> Self {
-            Self(media: .mov(input), codec: WT_CODEC_AUTO)
-        }
-
-        package static func raw(_ input: Source, codec: RawCodec) -> Self {
-            Self(media: .raw(input), codec: codec.value)
-        }
-
-        package static func png(_ input: Source, codec: PNGCodec) -> Self {
-            Self(media: .png(input), codec: codec.value)
-        }
-
-        package static func audio(_ input: Source, codec: AudioCodec) -> Self {
-            Self(media: .audio(input), codec: codec.value)
-        }
-
-        /// A video without separate audio is always carried unchanged.
-        package static func video(_ input: Source, codec: RawCodec) -> Self {
-            Self(media: .video(input), codec: codec.value)
-        }
-
-        /// The codec applies only to the separate audio track.
-        package static func video(_ input: Source, audio: Source, codec: AudioCodec) -> Self {
-            Self(media: .video(input, audio: audio), codec: codec.value)
         }
     }
 }

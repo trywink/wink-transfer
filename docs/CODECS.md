@@ -51,10 +51,13 @@ val image = WinkTransfer.restore(packet, newDirectory)
 
 ## Web · JavaScript and TypeScript
 
-```js
-import { Codec, Media, loadWinkTransfer } from './index.mjs'
+Use the [web package](INSTALLATION.md#web) in a Vite worker.
 
-const transfer = await loadWinkTransfer(new URL('./wink_transfer.wasm', import.meta.url))
+```js
+import { Codec, Media, loadWinkTransfer } from '@trywink/transfer'
+import wasmUrl from '@trywink/transfer/wink_transfer.wasm?url'
+
+const transfer = await loadWinkTransfer(wasmUrl)
 const packet = await transfer.compress(Media.png('capture.png'), { codec: Codec.WEBP_LOSSLESS })
 const image = await transfer.restore(packet)
 ```

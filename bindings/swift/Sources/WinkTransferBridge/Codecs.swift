@@ -14,18 +14,6 @@ extension WinkTransfer {
         case `default`, uncompressed, webPLossless, deltaBrotli6, brotli9
     }
 
-    public enum RawCodec: Sendable, Equatable {
-        case `default`, uncompressed
-    }
-
-    public enum PNGCodec: Sendable, Equatable {
-        case `default`, uncompressed, webPLossless, deltaBrotli6
-    }
-
-    public enum AudioCodec: Sendable, Equatable {
-        case `default`, uncompressed, brotli9
-    }
-
     /// The codecs a recipient accepts. An empty set allows none.
     public struct Receiver: ExpressibleByArrayLiteral, Sendable, Equatable {
         public enum Format: CaseIterable, Sendable {
@@ -54,36 +42,6 @@ extension WinkTransfer.Receiver {
             case .deltaBrotli6: bits |= WT_SUPPORT_DELTA_BROTLI6
             case .brotli9: bits |= WT_SUPPORT_BROTLI9
             }
-        }
-    }
-}
-
-extension WinkTransfer.RawCodec {
-    var value: UInt32 {
-        switch self {
-        case .default: return WT_CODEC_AUTO
-        case .uncompressed: return WT_CODEC_ORIGINAL
-        }
-    }
-}
-
-extension WinkTransfer.PNGCodec {
-    var value: UInt32 {
-        switch self {
-        case .default: return WT_CODEC_AUTO
-        case .uncompressed: return WT_CODEC_ORIGINAL
-        case .webPLossless: return WT_CODEC_WEBP_LOSSLESS
-        case .deltaBrotli6: return WT_CODEC_DELTA_BROTLI6
-        }
-    }
-}
-
-extension WinkTransfer.AudioCodec {
-    var value: UInt32 {
-        switch self {
-        case .default: return WT_CODEC_AUTO
-        case .uncompressed: return WT_CODEC_ORIGINAL
-        case .brotli9: return WT_CODEC_BROTLI9
         }
     }
 }

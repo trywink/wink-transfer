@@ -2,9 +2,6 @@ import Foundation
 import WinkTransferBridge
 
 typealias Bridge = WinkTransferBridge.WinkTransfer
-public typealias PNGCodec = WinkTransferBridge.WinkTransfer.PNGCodec
-public typealias AudioCodec = WinkTransferBridge.WinkTransfer.AudioCodec
-public typealias RawCodec = WinkTransferBridge.WinkTransfer.RawCodec
 public typealias Receiver = WinkTransferBridge.WinkTransfer.Receiver
 public typealias Codec = WinkTransferBridge.WinkTransfer.Codec
 public typealias CodecError = WinkTransferBridge.WinkTransfer.CodecError
@@ -16,13 +13,13 @@ public struct TransferPacket: Sendable, Equatable {
     public init(file: URL) { self.file = file }
 }
 
-/// Local files. The codec specifies how to encode them on the next transfer.
+/// The local file or files for a single transfer.
 public enum Media: Sendable {
-    case raw(URL, codec: RawCodec = .default)
-    case png(URL, codec: PNGCodec = .default)
-    case audio(URL, codec: AudioCodec = .default)
-    case video(URL, codec: RawCodec = .default)
-    case videoWithAudio(URL, audio: URL, codec: AudioCodec = .default)
+    case raw(URL)
+    case png(URL)
+    case audio(URL)
+    case video(URL)
+    case videoWithAudio(URL, audio: URL)
     case jpeg(URL)
     case heic(URL)
     case webp(URL)
@@ -31,24 +28,21 @@ public enum Media: Sendable {
 }
 
 extension Media {
-    func request(_ codec: Codec?) throws -> Bridge.Selection<URL> {
-        guard let codec else { return selection }
-        return try selection.applying(codec)
-    }
-
-    private var selection: Bridge.Selection<URL> {
+    func request(_ codec: Codec) throws -> Bridge.Selection<URL> {
+        let source: Bridge.Media<URL>
         switch self {
-        case let .raw(url, codec): return .raw(url, codec: codec)
-        case let .png(url, codec): return .png(url, codec: codec)
-        case let .audio(url, codec): return .audio(url, codec: codec)
-        case let .video(url, codec): return .video(url, codec: codec)
-        case let .videoWithAudio(url, audio, codec): return .video(url, audio: audio, codec: codec)
-        case let .jpeg(url): return .jpeg(url)
-        case let .heic(url): return .heic(url)
-        case let .webp(url): return .webp(url)
-        case let .wav(url): return .wav(url)
-        case let .mov(url): return .mov(url)
+        case let .raw(url): source = .raw(url)
+        case let .png(url): source = .png(url)
+        case let .audio(url): source = .audio(url)
+        case let .video(url): source = .video(url)
+        case let .videoWithAudio(url, audio): source = .video(url, audio: audio)
+        case let .jpeg(url): source = .jpeg(url)
+        case let .heic(url): source = .heic(url)
+        case let .webp(url): source = .webp(url)
+        case let .wav(url): source = .wav(url)
+        case let .mov(url): source = .mov(url)
         }
+        return try Bridge.Selection.make(source, codec: codec)
     }
 
     init(restored: Bridge.Media<URL>) {
