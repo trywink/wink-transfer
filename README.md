@@ -47,14 +47,18 @@ const restored = await transfer.restore(packet)
 
 ## Performance
 
-- **31% smaller, pixel for pixel.** A 1280 × 720 dashboard screenshot went from 138 kB to 94 kB in 6.4 ms in Chrome.
-- **95% smaller with lossy AAC.** A 9.9-second synthetic voice note went from 950 kB to 45 kB in Swift. The default lossless packet was 815 kB.
-- **1 GiB processed with 10.4 MiB peak memory.** The native file API packed and restored a synthetic video payload locally, byte for byte. Files above 64 MiB stream automatically in 4 MiB blocks.
+Three synthetic files of about 10 MB each, measured on an Apple M3 Max.
+
+- **Image · 24% smaller, lossless.** A PNG went from 9.94 MB to 7.54 MB in 104 ms in Chrome. Every restored pixel matched.
+- **Audio · 96% smaller with lossy AAC.** Swift reduced a 9.98 MB voice recording to 0.43 MB. Lossless compression produced an 8.51 MB packet.
+- **Video · 77% smaller with lossy HEVC.** Swift reduced a 20-second MOV from 10.27 MB to 2.38 MB. Lossless compression saved 0.14%.
+
+**Streaming · 1 GiB processed with 10.4 MiB peak memory.** The native file API packed and restored a synthetic video payload locally, byte for byte. Files above 64 MiB stream automatically in 4 MiB blocks.
 
 [Benchmark details and trade-offs](docs/PERFORMANCE.md) · [Choosing an encoding](docs/CODECS.md)
 
-## How it works
+## Powered by Rust
 
-The bindings turn typed media into calls to the Rust core. Wink Transfer chooses how to encode each input and packages the result. The libraries below handle the codecs and checksums. Your app sends the packet, and any of the three clients can restore it.
+Swift and Kotlin call native Rust code. Web runs the same Rust core compiled to WebAssembly. The core selects a codec, compares sizes and packs or restores the media using the libraries below.
 
 ![Swift, Kotlin and Web bindings share a Rust core that uses png, image-webp, brotli and crc32fast.](docs/assets/architecture.svg)

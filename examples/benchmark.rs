@@ -9,94 +9,62 @@ fn main() {
     use std::{fs, io::Cursor, path::Path, process::Command, time::Instant};
     use wink_transfer::{compress_file, decompress_file};
 
-    fn run(dir: &Path, command: &str, args: &[&str]) -> Vec<u8> {
-        let out = Command::new(command)
-            .args(args)
-            .current_dir(dir)
-            .output()
-            .unwrap_or_else(|e| panic!("{command}: {e}"));
-        assert!(
-            out.status.success(),
-            "{command}: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        out.stdout
+    fn decode(bytes: &[u8]) -> (png::OutputInfo, Vec<u8>) {
+        let mut reader = png::Decoder::new(Cursor::new(bytes)).read_info().unwrap();
+        let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+        let info = reader.next_frame(&mut pixels).unwrap();
+        (info, pixels)
     }
+
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().canonicalize().unwrap();
-    let ff = |args: &[&str]| run(&dir, "ffmpeg", args);
-    let rgb = ff(&[
-        "-f",
-        "lavfi",
-        "-i",
-        "testsrc2=size=1280x720",
-        "-frames:v",
-        "1",
-        "-pix_fmt",
-        "rgb24",
-        "-f",
-        "rawvideo",
-        "-",
-    ]);
-    let mut png = png::Encoder::new(fs::File::create(dir.join("frame.png")).unwrap(), 1280, 720);
-    png.set_color(png::ColorType::Rgb);
-    png.set_depth(png::BitDepth::Eight);
-    png.write_header().unwrap().write_image_data(&rgb).unwrap();
-    ff(&["-i", "frame.png", "-q:v", "3", "frame.jpg"]);
-    run(
-        &dir,
-        "sips",
-        &["-s", "format", "heic", "frame.png", "--out", "frame.heic"],
-    );
-    run(
-        &dir,
-        "cwebp",
-        &["-q", "80", "frame.png", "-o", "frame.webp"],
-    );
-    ff(&[
-        "-f",
-        "lavfi",
-        "-i",
-        "sine=frequency=440:sample_rate=48000:duration=5",
-        "tone.wav",
-    ]);
-    ff(&["-i", "tone.wav", "-c:a", "aac", "-b:a", "64k", "tone.m4a"]);
-    ff(&[
-        "-f",
-        "lavfi",
-        "-i",
-        "testsrc2=size=640x360:rate=24:duration=2",
-        "-c:v",
-        "libx264",
-        "-threads",
-        "1",
-        "-crf",
-        "23",
-        "clip.mp4",
-    ]);
-    ff(&["-i", "clip.mp4", "-c", "copy", "clip.mov"]);
-
+    for script in ["benchmark-images.sh", "benchmark-av.sh"] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("examples")
+            .join(script);
+        assert!(Command::new("sh")
+            .arg(path)
+            .arg(&dir)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .unwrap()
+            .success());
+    }
+    images(&dir);
     println!("file,source_bytes,packet_bytes,saved_pct,compress_ms,restore_ms,wire_codec");
     for (kind, name) in [
+        (1, "color.png"),
         (1, "frame.png"),
+        (1, "gradient.png"),
         (4, "frame.jpg"),
         (5, "frame.heic"),
         (6, "frame.webp"),
-        (2, "tone.m4a"),
-        (7, "tone.wav"),
+        (2, "music.m4a"),
+        (7, "note.wav"),
         (3, "clip.mp4"),
         (8, "clip.mov"),
+        (3, "clip.mp4 + narration.m4a"),
     ] {
-        let source = dir.join(name);
+        let (main, side) = name
+            .split_once(" + ")
+            .map_or((name, None), |(main, audio)| (main, Some(dir.join(audio))));
+        let source = dir.join(main);
+        let audio = side.as_ref().map(|file| fs::read(file).unwrap());
         let input = fs::read(&source).unwrap();
+        let size = input.len() + audio.as_ref().map_or(0, Vec::len);
+        assert!(
+            (9_000_000..=11_000_000).contains(&size),
+            "{name} outside 9–11 MB"
+        );
+        let original = (kind == 1).then(|| decode(&input));
         let packet = dir.join("packet");
         let output = dir.join("out");
         let mut pack = vec![];
         let mut restore = vec![];
         let mut first = None;
-        for i in 0..12 {
+        for i in 0..6 {
             let start = Instant::now();
-            compress_file(kind, &source, None, &packet).unwrap();
+            compress_file(kind, &source, side.as_deref(), &packet).unwrap();
             let elapsed = start.elapsed();
             let start = Instant::now();
             let restored_kind = decompress_file(&packet, &output).unwrap();
@@ -107,19 +75,23 @@ fn main() {
             }
             assert_eq!(restored_kind, kind);
             let restored = fs::read(output.join("main")).unwrap();
-            if kind == 1 {
-                let mut reader = png::Decoder::new(Cursor::new(restored))
-                    .read_info()
-                    .unwrap();
-                let mut pixels = vec![0; rgb.len()];
-                let info = reader.next_frame(&mut pixels).unwrap();
+            if let Some((before, pixels)) = &original {
+                let (after, result) = decode(&restored);
                 assert_eq!(
-                    (info.width, info.height, info.color_type, info.bit_depth),
-                    (1280, 720, png::ColorType::Rgb, png::BitDepth::Eight)
+                    (after.width, after.height, after.color_type, after.bit_depth),
+                    (
+                        before.width,
+                        before.height,
+                        before.color_type,
+                        before.bit_depth
+                    )
                 );
-                assert_eq!(pixels, rgb);
+                assert_eq!(&result, pixels);
             } else {
                 assert_eq!(restored, input);
+            }
+            if let Some(sound) = &audio {
+                assert_eq!(&fs::read(output.join("audio")).unwrap(), sound);
             }
             let bytes = fs::read(&packet).unwrap();
             assert_eq!(first.get_or_insert_with(|| bytes.clone()), &bytes);
@@ -130,13 +102,87 @@ fn main() {
         restore.sort();
         let bytes = first.unwrap();
         println!(
-            "{name},{},{},{:.2},{:.3},{:.3},{}",
-            input.len(),
+            "{name},{},{},{:.5},{:.3},{:.3},{}",
+            size,
             bytes.len(),
-            100.0 * (1.0 - bytes.len() as f64 / input.len() as f64),
-            pack[5].as_secs_f64() * 1000.0,
-            restore[5].as_secs_f64() * 1000.0,
+            100.0 * (1.0 - bytes.len() as f64 / size as f64),
+            pack[2].as_secs_f64() * 1000.0,
+            restore[2].as_secs_f64() * 1000.0,
             bytes[5]
         );
+    }
+}
+
+#[cfg(unix)]
+fn images(dir: &std::path::Path) {
+    // A shaded color chart with deterministic, spatially varying grain.
+    for (name, width, height, depth, color) in [
+        (
+            "frame.png",
+            3456,
+            1944,
+            png::BitDepth::Eight,
+            png::ColorType::Rgb,
+        ),
+        (
+            "gradient.png",
+            1920,
+            1080,
+            png::BitDepth::Sixteen,
+            png::ColorType::Rgba,
+        ),
+        (
+            "color.png",
+            2240,
+            1600,
+            png::BitDepth::Eight,
+            png::ColorType::Rgb,
+        ),
+    ] {
+        let mut state = 0x1234_5678u32;
+        let mut noise = || {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            (state & 255) as u16
+        };
+        let mut pixels = Vec::new();
+        for y in 0..height {
+            for x in 0..width {
+                let base = [
+                    x * 128 / width,
+                    y * 128 / height,
+                    (x + y) * 128 / (width + height),
+                ];
+                let grain = noise() & 127;
+                for (index, channel) in base.into_iter().enumerate() {
+                    if depth == png::BitDepth::Eight {
+                        let offset = if name == "color.png" && index == 2 {
+                            noise() & 127
+                        } else {
+                            grain
+                        };
+                        pixels.push((channel as u16 + offset) as u8);
+                    } else {
+                        pixels.extend(((channel as u16 * 512) + noise()).to_be_bytes());
+                    }
+                }
+                if depth == png::BitDepth::Sixteen {
+                    pixels.extend(u16::MAX.to_be_bytes());
+                }
+            }
+        }
+        let mut encoder = png::Encoder::new(
+            std::fs::File::create(dir.join(name)).unwrap(),
+            width,
+            height,
+        );
+        encoder.set_color(color);
+        encoder.set_depth(depth);
+        encoder
+            .write_header()
+            .unwrap()
+            .write_image_data(&pixels)
+            .unwrap();
     }
 }
