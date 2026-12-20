@@ -2,6 +2,24 @@
 
 All sizes are in **bytes** and times in **milliseconds**. Savings equal 100 × (input − packet) / input. Negative values indicate a larger packet. These synthetic samples were measured on an Apple M3 Max. Results vary with content.
 
+## Screenshot, voice note and screen recording
+
+| Sample | Mode | Input (bytes) | Packet (bytes) | Saved | Compress (ms) | Restore (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Dashboard screenshot | Automatic, lossless PNG | 137,604 | 94,429 | 31.38% | 6.4 | 29.1 |
+| Voice note | Automatic, lossless WAV | 949,886 | 814,772 | 14.22% | 36.15 | 7.46 |
+| Voice note | Optional AAC, lossy | 949,886 | 45,394 | 95.22% | 222.30 | 0.91 |
+| Scrolling dashboard | Automatic, lossless MOV | 858,732 | 850,209 | 0.99% | 13.44 | 3.56 |
+| Scrolling dashboard | Optional HEVC + AAC, lossy | 858,732 | 942,289 | −9.73% | 1,772.59 | 1.16 |
+
+**When size matters, check the final packet.** For the voice note, AAC saved another 769,378 bytes compared with lossless compression. For the screen recording, converting to HEVC made the packet larger than the original.
+
+Each result is the median of five local runs. Times cover packing and restoration separately, including conversion where selected. They exclude network transfer and verification. The README rounds decimal kB to the nearest thousand bytes.
+
+- **Chrome 159** captured a synthetic booking dashboard as a 1280 × 720 canvas PNG. The worker used OPFS with WebAssembly already loaded. All five restored images matched every RGBA pixel.
+- **Swift on macOS** processed a 9.9-second synthesized voice note as 48 kHz mono PCM WAV and a 10-second simulated scroll of that dashboard with the same narration. The source MOV used H.264 at 1280 × 720, 30 fps, CRF 16 and AAC audio. Each measurement followed one warm-up run.
+- Lossless output matched both source files byte for byte. The optional profiles used AAC at 32 kb/s or HEVC at 900 kb/s with AAC audio. All converted outputs decoded successfully. Decoding confirms playback, not equivalent quality.
+
 ## Automatic lossless compression
 
 | Sample | Input (bytes) | Packet (bytes) | Saved | Compress (milliseconds) | Restore (milliseconds) | Encoding |
@@ -47,7 +65,7 @@ A 1 GiB file (1,073,741,824 bytes) sent through the MP4 file path produced a 1,0
 
 ## Method
 
-The [benchmark](../examples/benchmark.rs) runs the native Rust file API in release mode with SIMD enabled and the default codec. Each timed row reports the median of 11 timed rounds after one warm-up. Timings include local file operations and exclude fixture generation, verification, cleanup, network transfer and lossy conversion. Each iteration checks the restored media kind, decoded RGB pixels and depth for PNG, and exact file bytes for every other format.
+The [benchmark](../examples/benchmark.rs) runs the native Rust file API in release mode with SIMD enabled and the default codec. Each of the eight rows in the automatic lossless compression table reports the median of 11 timed rounds after one warm-up. Timings include local file operations and exclude fixture generation, verification, cleanup, network transfer and lossy conversion. Each iteration checks the restored media kind, decoded RGB pixels and depth for PNG, and exact file bytes for every other format.
 
 - Images use one 1280 × 720 FFmpeg test pattern encoded four ways.
 - Audio uses five seconds of a 440 Hz tone at 48 kHz, as PCM WAV and AAC M4A.
