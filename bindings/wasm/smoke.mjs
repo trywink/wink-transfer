@@ -51,15 +51,15 @@ const hasCode = code => e => e instanceof WinkError && e.code === code;
 const voice = new Uint8Array(4096).fill(42);
 const audio = {kind: Kind.AUDIO, input: voice};
 const explicit = {...audio, codec: Codec.BROTLI9};
-const original = wink.compress({...audio, codec: Codec.ORIGINAL});
+const original = wink.compress({...audio, codec: Codec.UNCOMPRESSED});
 assert.equal(original[5], 0);
 assert.deepEqual(wink.decompress(original).main, voice);
-assert.deepEqual(wink.compress({...audio, receiver: [Codec.ORIGINAL]}), original);
+assert.deepEqual(wink.compress({...audio, receiver: [Codec.UNCOMPRESSED]}), original);
 const compressed = wink.compress({...explicit, receiver: [Codec.BROTLI9]});
 assert.equal(compressed[5], 3);
 assert.deepEqual(compressed, wink.pack(Kind.AUDIO, voice));
-assert.deepEqual(compressed, wink.compress({...audio, codec: Codec.AUTO, receiver: [Codec.ORIGINAL, Codec.BROTLI9]}));
-assert.throws(() => wink.compress({...explicit, receiver: [Codec.ORIGINAL]}), hasCode('codecUnavailable'));
+assert.deepEqual(compressed, wink.compress({...audio, codec: Codec.DEFAULT, receiver: [Codec.UNCOMPRESSED, Codec.BROTLI9]}));
+assert.throws(() => wink.compress({...explicit, receiver: [Codec.UNCOMPRESSED]}), hasCode('codecUnavailable'));
 assert.throws(() => wink.compress({...audio, receiver: []}), hasCode('codecUnavailable'));
 assert.throws(() => wink.compress({...audio, codec: Codec.WEBP_LOSSLESS}), hasCode('codecUnavailable'));
 assert.throws(() => wink.compress({...explicit, kind: Kind.VIDEO}), hasCode('codecUnavailable'));
@@ -68,7 +68,7 @@ assert.throws(() => wink.compress({...audio, input, receiver: [Codec.BROTLI9]}),
 assert.equal(wink.compress({...audio, input})[5], 0);
 for (const codec of [null, 4, 'unknown', '__proto__'])
   assert.throws(() => wink.compress({...audio, codec}), TypeError);
-for (const receiver of [15, null, Codec.ORIGINAL, [Codec.AUTO], [Codec.BROTLI9, 'unknown']])
+for (const receiver of [15, null, Codec.UNCOMPRESSED, [Codec.DEFAULT], [Codec.BROTLI9, 'unknown']])
   assert.throws(() => wink.compress({...audio, receiver}), TypeError);
 
 const movie = wink.allocate(input.length), sound = wink.allocate(voice.length);

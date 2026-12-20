@@ -4,7 +4,7 @@ const packet = await api.compress(Media.png('capture.png'));
 const restored: Media = await api.restore(packet);
 await api.restore(TransferPacket.open(packet.name));
 await api.compress({...Media.video('a.mp4', 'b.m4a'), codec: Codec.BROTLI9});
-await api.compress({...Media.png('a.png'), receiver: [Codec.ORIGINAL]});
+await api.compress({...Media.png('a.png'), receiver: [Codec.UNCOMPRESSED]});
 // @ts-expect-error input must be an OPFS filename
 Media.png(new Uint8Array());
 // @ts-expect-error a filename is not a packet
@@ -23,7 +23,7 @@ for (const factory of [Media.jpeg, Media.heic, Media.webp, Media.wav, Media.mov]
   const media = factory('example');
   await api.compress(media);
   await api.compress(media, {codec: Codec.BROTLI9, receiver: [Codec.BROTLI9]});
-  await api.compress(media, {codec: Codec.ORIGINAL});
+  await api.compress(media, {codec: Codec.UNCOMPRESSED});
   // @ts-expect-error PNG transforms do not apply to exact files
   await api.compress(media, {codec: Codec.WEBP_LOSSLESS});
 }
@@ -48,10 +48,10 @@ await api.compress({kind: 'png', input: 'a.png'});
 // @ts-expect-error numeric kinds stay in the native bridge
 await api.compress({kind: 1, input: 'a.png'});
 // @ts-expect-error codec names must come from Codec
-await api.compress(Media.png('a.png'), {codec: 'original'});
+await api.compress(Media.png('a.png'), {codec: 'uncompressed'});
 // @ts-expect-error codec IDs stay in the native bridge
 await api.compress(Media.jpeg('a.jpg'), {codec: 4});
 // @ts-expect-error capabilities use named codecs
 await api.compress(Media.wav('a.wav'), {receiver: 15});
-// @ts-expect-error AUTO is a strategy, not a receiver capability
-await api.compress(Media.wav('a.wav'), {receiver: [Codec.AUTO]});
+// @ts-expect-error DEFAULT is a strategy, not a receiver capability
+await api.compress(Media.wav('a.wav'), {receiver: [Codec.DEFAULT]});

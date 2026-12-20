@@ -11,7 +11,7 @@ private inline fun <reified T : Throwable> expectFailure(block: () -> Unit) {
 }
 
 private fun codecChecks(root: File) {
-    val original = setOf(ReceiverCodec.Original)
+    val original = setOf(ReceiverCodec.Uncompressed)
     val audio = ByteArray(30_000) { (it % 32).toByte() }
     val input = File(root, "typed.m4a").apply { writeBytes(audio) }
     val output = File(root, "typed.wnkt")
@@ -24,14 +24,14 @@ private fun codecChecks(root: File) {
     val tiny = File(root, "tiny.m4a").apply { writeBytes(byteArrayOf(1)) }
     expectFailure<WinkTransfer.NoGain> { WinkTransfer.compress(Media.Audio(tiny), output, Codec.Brotli9) }
     check(!output.exists() && input.readBytes().contentEquals(audio))
-    val packet = WinkTransfer.compress(file, output, Codec.Brotli9, setOf(ReceiverCodec.Brotli9, ReceiverCodec.Original))
+    val packet = WinkTransfer.compress(file, output, Codec.Brotli9, setOf(ReceiverCodec.Brotli9, ReceiverCodec.Uncompressed))
     check(packet.file == output && output.length() < input.length())
     val restored = WinkTransfer.restore(packet, File(root, "typed-restored"))
     check(restored is Media.Audio && restored.main.readBytes().contentEquals(audio))
     val packed = output.readBytes()
     check(WinkTransfer.compress(file, File(root, "auto")).file.readBytes().contentEquals(packed))
     val originalOnly = WinkTransfer.compress(file, File(root, "original"), receiver = original)
-    val explicit = WinkTransfer.compress(file, File(root, "explicit"), codec = Codec.Original)
+    val explicit = WinkTransfer.compress(file, File(root, "explicit"), codec = Codec.Uncompressed)
     check(originalOnly.file.readBytes().contentEquals(explicit.file.readBytes()))
     val duplicate = runCatching { WinkTransfer.compress(file, output) }.exceptionOrNull()
     check(duplicate is WinkTransfer.TransferFailed && duplicate.reason == WinkTransfer.Failure.OutputExists)
@@ -49,12 +49,12 @@ private fun exactFileChecks(root: File) {
             WinkTransfer.compress(media, rejected, codec = Codec.WebPLossless)
         }
         expectFailure<WinkTransfer.CodecUnavailable> {
-            WinkTransfer.compress(media, rejected, codec = Codec.Brotli9, receiver = setOf(ReceiverCodec.Original))
+            WinkTransfer.compress(media, rejected, codec = Codec.Brotli9, receiver = setOf(ReceiverCodec.Uncompressed))
         }
         check(!rejected.exists())
-        for ((n, codec) in listOf(Codec.Auto, Codec.Original, Codec.Brotli9).withIndex()) {
+        for ((n, codec) in listOf(Codec.Default, Codec.Uncompressed, Codec.Brotli9).withIndex()) {
             val output = File(root, "$index-$n.wnkt")
-            val packet = if (codec == Codec.Auto) WinkTransfer.compress(media, output)
+            val packet = if (codec == Codec.Default) WinkTransfer.compress(media, output)
                 else WinkTransfer.compress(media, output, codec = codec)
             val restored = WinkTransfer.restore(packet, File(root, "$index-$n-restored"))
             check(restored.javaClass == media.javaClass)

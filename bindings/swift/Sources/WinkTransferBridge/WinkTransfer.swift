@@ -157,8 +157,8 @@ extension WinkTransfer {
         package func applying(_ choice: Codec) throws -> Self {
             let value: UInt32
             switch (media, choice) {
-            case (_, .auto): value = WT_CODEC_AUTO
-            case (_, .original): value = WT_CODEC_ORIGINAL
+            case (_, .default): value = WT_CODEC_AUTO
+            case (_, .uncompressed): value = WT_CODEC_ORIGINAL
             case (.png, .webPLossless): value = WT_CODEC_WEBP_LOSSLESS
             case (.png, .deltaBrotli6): value = WT_CODEC_DELTA_BROTLI6
             case (.audio, .brotli9), (.video(_, .some), .brotli9),

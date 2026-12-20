@@ -18,11 +18,11 @@ public struct TransferPacket: Sendable, Equatable {
 
 /// Local files. The codec specifies how to encode them on the next transfer.
 public enum Media: Sendable {
-    case raw(URL, codec: RawCodec = .auto)
-    case png(URL, codec: PNGCodec = .auto)
-    case audio(URL, codec: AudioCodec = .auto)
-    case video(URL, codec: RawCodec = .auto)
-    case videoWithAudio(URL, audio: URL, codec: AudioCodec = .auto)
+    case raw(URL, codec: RawCodec = .default)
+    case png(URL, codec: PNGCodec = .default)
+    case audio(URL, codec: AudioCodec = .default)
+    case video(URL, codec: RawCodec = .default)
+    case videoWithAudio(URL, audio: URL, codec: AudioCodec = .default)
     case jpeg(URL)
     case heic(URL)
     case webp(URL)

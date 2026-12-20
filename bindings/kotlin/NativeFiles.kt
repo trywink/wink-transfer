@@ -70,8 +70,8 @@ private object NativeFiles {
     }
 
     private fun request(codec: Codec) = when (codec) {
-        Codec.Auto -> 0
-        Codec.Original -> 1
+        Codec.Default -> 0
+        Codec.Uncompressed -> 1
         Codec.WebPLossless -> 2
         Codec.DeltaBrotli6 -> 3
         Codec.Brotli9 -> 4
@@ -80,7 +80,7 @@ private object NativeFiles {
     private fun capabilities(receiver: Set<ReceiverCodec>): Int =
         receiver.fold(0) { bits, codec ->
             bits or when (codec) {
-                ReceiverCodec.Original -> 1
+                ReceiverCodec.Uncompressed -> 1
                 ReceiverCodec.WebPLossless -> 2
                 ReceiverCodec.DeltaBrotli6 -> 4
                 ReceiverCodec.Brotli9 -> 8

@@ -86,11 +86,11 @@ Automatic selection is the default. Import `Codec` alongside `Media` to choose a
 ```js
 const packet = await transfer.compress(Media.png('capture.png'), {
   codec: Codec.WEBP_LOSSLESS,
-  receiver: [Codec.ORIGINAL, Codec.WEBP_LOSSLESS],
+  receiver: [Codec.UNCOMPRESSED, Codec.WEBP_LOSSLESS],
 });
 ```
 
-JPEG, HEIC, WebP, WAV and MOV preserve the entire file byte for byte. They support `AUTO`, `ORIGINAL` and `BROTLI9`. The WebP file factory differs from the `WEBP_LOSSLESS` transform for PNG. Explicit compression can fail with `WinkErrorCode.NO_GAIN` when it saves no space.
+JPEG, HEIC, WebP, WAV and MOV preserve the entire file byte for byte. They support `DEFAULT`, `UNCOMPRESSED` and `BROTLI9`. The WebP file factory differs from the `WEBP_LOSSLESS` transform for PNG. Explicit compression can fail with `WinkErrorCode.NO_GAIN` when it saves no space.
 
 The caller owns all files. Remove generated files using `root.removeEntry(name)` after the last consumer finishes. Track `packet.name`, `restored.input` and any `restored.audio`. Obtain `root` with `await navigator.storage.getDirectory()`.
 

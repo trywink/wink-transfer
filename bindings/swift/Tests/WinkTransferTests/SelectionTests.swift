@@ -25,16 +25,16 @@ final class SelectionTests: XCTestCase {
             let packet = try WinkTransfer.compress(.png(png, codec: codec), receiver: peer)
             XCTAssertEqual(packet[5], wire)
             XCTAssertEqual(try WinkTransfer.compress(.png(png)), packet)
-            XCTAssertEqual(try WinkTransfer.compress(.png(png, codec: .auto), receiver: peer), packet)
+            XCTAssertEqual(try WinkTransfer.compress(.png(png, codec: .default), receiver: peer), packet)
             let borrowed = try png.withUnsafeBytes { try WinkTransfer.compress(.png($0, codec: codec), receiver: peer) }
             XCTAssertEqual(borrowed, packet)
             guard case .png(let recovered) = try WinkTransfer.restore(packet) else { return XCTFail("Expected PNG") }
             XCTAssertEqual(recovered.prefix(26), png.prefix(26)) // signature, dimensions, bit depth and color type
-            let original = try WinkTransfer.compress(.png(png, codec: .original))
-            XCTAssertEqual(try WinkTransfer.compress(.png(png), receiver: .original), original)
+            let original = try WinkTransfer.compress(.png(png, codec: .uncompressed))
+            XCTAssertEqual(try WinkTransfer.compress(.png(png), receiver: .uncompressed), original)
             XCTAssertEqual(original[5], 0)
             XCTAssertEqual(try WinkTransfer.decompress(original).main, png)
-            XCTAssertThrowsError(try WinkTransfer.compress(.png(png, codec: codec), receiver: .original)) {
+            XCTAssertThrowsError(try WinkTransfer.compress(.png(png, codec: codec), receiver: .uncompressed)) {
                 XCTAssertEqual($0 as? WinkTransfer.CodecError, .codecUnavailable)
             }
         }
@@ -63,9 +63,9 @@ final class SelectionTests: XCTestCase {
         let audio = try WinkTransfer.compress(.audio(voice, codec: .brotli9))
         XCTAssertEqual(audio[5], 3)
         XCTAssertEqual(try WinkTransfer.decompress(audio).main, voice)
-        XCTAssertEqual(try WinkTransfer.compress(.audio(voice), receiver: [.original, .webPLossless])[5], 0)
-        XCTAssertEqual(try WinkTransfer.compress(.video(movie, codec: .original))[5], 0)
-        XCTAssertEqual(try WinkTransfer.compress(.raw(movie, codec: .auto))[5], 0)
+        XCTAssertEqual(try WinkTransfer.compress(.audio(voice), receiver: [.uncompressed, .webPLossless])[5], 0)
+        XCTAssertEqual(try WinkTransfer.compress(.video(movie, codec: .uncompressed))[5], 0)
+        XCTAssertEqual(try WinkTransfer.compress(.raw(movie, codec: .default))[5], 0)
         XCTAssertThrowsError(try WinkTransfer.compress(.raw(movie), receiver: [])) {
             XCTAssertEqual($0 as? WinkTransfer.CodecError, .codecUnavailable)
         }
@@ -75,7 +75,7 @@ final class SelectionTests: XCTestCase {
         XCTAssertThrowsError(try WinkTransfer.compress(.audio(movie, codec: .brotli9))) {
             XCTAssertEqual($0 as? WinkTransfer.CodecError, .noGain)
         }
-        XCTAssertEqual(try WinkTransfer.compress(.audio(movie, codec: .auto))[5], 0)
+        XCTAssertEqual(try WinkTransfer.compress(.audio(movie, codec: .default))[5], 0)
     }
 
     func testFileSizeMatchesSelectionAndErrorsLeaveNoPacket() throws {
@@ -91,9 +91,9 @@ final class SelectionTests: XCTestCase {
         try Data([1]).write(to: tiny)
         let cases: [(WinkTransfer.Selection<URL>, WinkTransfer.Receiver, UInt8)] = [
             (.png(source, codec: .webPLossless), [.webPLossless], 1),
-            (.png(source, codec: .auto), [.original], 0),
+            (.png(source, codec: .default), [.uncompressed], 0),
             (.video(source, audio: voice, codec: .brotli9), [.brotli9], 3),
-            (.audio(voice, codec: .original), [.original], 0)
+            (.audio(voice, codec: .uncompressed), [.uncompressed], 0)
         ]
         for (item, receiver, wire) in cases {
             let packet = root.appendingPathComponent(UUID().uuidString)
@@ -108,7 +108,7 @@ final class SelectionTests: XCTestCase {
             }
             XCTAssertEqual(try Data(contentsOf: packet), data)
         }
-        XCTAssertEqual(try WinkTransfer.packetSize(for: .png(source), receiver: .original), Int64(rgb.count + 36))
+        XCTAssertEqual(try WinkTransfer.packetSize(for: .png(source), receiver: .uncompressed), Int64(rgb.count + 36))
         let failed = root.appendingPathComponent("failed")
         for (item, error) in [(WinkTransfer.Selection<URL>.png(source, codec: .deltaBrotli6), WinkTransfer.CodecError.codecUnavailable),
                               (.audio(tiny, codec: .brotli9), .noGain)] {

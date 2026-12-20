@@ -65,14 +65,14 @@ extension FileTests {
                 XCTAssertEqual($0 as? CodecError, .codecUnavailable)
             }
             XCTAssertFalse(fm.fileExists(atPath: invalid.path))
-            for codec in [Codec.auto, .original, .brotli9] {
+            for codec in [Codec.default, .uncompressed, .brotli9] {
                 let file = root.appendingPathComponent(UUID().uuidString)
                 let size = try WinkTransfer.packetSize(for: media, codec: codec)
                 let packet = try WinkTransfer.compress(media, to: file, codec: codec)
                 let data = try Data(contentsOf: packet.file)
                 XCTAssertEqual(Int64(data.count), size)
                 XCTAssertEqual(data[8], UInt8(index + 4))
-                XCTAssertEqual(data[5], codec == .original ? 0 : 3)
+                XCTAssertEqual(data[5], codec == .uncompressed ? 0 : 3)
                 let out = root.appendingPathComponent(UUID().uuidString)
                 let restored = try WinkTransfer.restore(packet, to: out)
                 switch (media, restored) {

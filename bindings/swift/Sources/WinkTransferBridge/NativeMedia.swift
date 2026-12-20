@@ -16,14 +16,14 @@ extension WinkTransfer {
 
     package enum NativeVideoCodec: Sendable {
         /// Select the standard 900 kbit/s HEVC profile.
-        case auto, hevc900
+        case `default`, hevc900
         /// Experimental 900 kbit/s HEVC with a five-second maximum keyframe interval.
         case hevc900GOP5
     }
 
     package enum NativeAudioCodec: Sendable {
         /// Select the standard 16 kbit/s mono AAC profile.
-        case auto, aac16
+        case `default`, aac16
         /// Mono AAC at 32 kbit/s and 24 kHz.
         case aac32
 
@@ -33,9 +33,9 @@ extension WinkTransfer {
 
     package enum NativeMedia: Sendable {
         /// One video track and at most one audio track. Silent input stays silent.
-        case video(URL, codec: NativeVideoCodec = .auto, audio: NativeAudioCodec = .auto)
+        case video(URL, codec: NativeVideoCodec = .default, audio: NativeAudioCodec = .default)
         /// One audio track without video.
-        case audio(URL, codec: NativeAudioCodec = .auto)
+        case audio(URL, codec: NativeAudioCodec = .default)
     }
 
     public enum PreparationError: Error, Equatable {

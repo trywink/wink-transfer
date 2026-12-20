@@ -3,10 +3,10 @@ export declare enum MediaKind {
   WAV = 'wav', MOV = 'mov', AUDIO = 'audio', VIDEO = 'video',
 }
 export declare enum Codec {
-  AUTO = 'auto', ORIGINAL = 'original', WEBP_LOSSLESS = 'webpLossless',
+  DEFAULT = 'default', UNCOMPRESSED = 'uncompressed', WEBP_LOSSLESS = 'webpLossless',
   DELTA_BROTLI6 = 'deltaBrotli6', BROTLI9 = 'brotli9',
 }
-export type ReceiverCodec = Exclude<Codec, Codec.AUTO>;
+export type ReceiverCodec = Exclude<Codec, Codec.DEFAULT>;
 export declare enum WinkErrorCode {
   INVALID = 'invalid', LIMIT = 'limit', UNSUPPORTED = 'unsupported', BUFFER = 'buffer',
   INTERNAL = 'internal', IO = 'io', EXISTS = 'exists', CODEC_UNAVAILABLE = 'codecUnavailable',
@@ -28,7 +28,7 @@ type Track<K extends MediaKind> = { readonly kind: K; readonly input: string };
 type Single<K extends MediaKind> = Track<K> & { readonly audio?: never };
 type Video = Track<MediaKind.VIDEO> & { readonly audio: string };
 type Exact = MediaKind.JPEG | MediaKind.HEIC | MediaKind.WEBP | MediaKind.WAV | MediaKind.MOV;
-type Common = Codec.AUTO | Codec.ORIGINAL;
+type Common = Codec.DEFAULT | Codec.UNCOMPRESSED;
 type Options<C extends Codec = never> = {
   readonly codec?: Common | C;
   readonly receiver?: readonly ReceiverCodec[];

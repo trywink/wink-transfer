@@ -4,10 +4,10 @@ import java.io.File
 
 /** Reversible transfer of pre-encoded files. Run off the UI thread. */
 object WinkTransfer {
-    enum class Codec { Auto, Original, WebPLossless, DeltaBrotli6, Brotli9 }
+    enum class Codec { Default, Uncompressed, WebPLossless, DeltaBrotli6, Brotli9 }
 
     /** A receiver advertises concrete formats, never an automatic selection. */
-    enum class ReceiverCodec { Original, WebPLossless, DeltaBrotli6, Brotli9 }
+    enum class ReceiverCodec { Uncompressed, WebPLossless, DeltaBrotli6, Brotli9 }
 
     enum class Failure { InvalidInput, LimitExceeded, Unsupported, InvalidBuffer, Internal, IO, OutputExists }
     class TransferFailed(val reason: Failure) : IllegalArgumentException("Wink Transfer failed ($reason)")
@@ -34,13 +34,13 @@ object WinkTransfer {
     class TransferPacket(val file: File)
 
     @JvmStatic fun compress(media: Media, output: File): TransferPacket =
-        compress(media, output, Codec.Auto)
+        compress(media, output, Codec.Default)
 
     @JvmStatic fun compress(media: Media, output: File, codec: Codec): TransferPacket =
         compress(media, output, codec, null)
 
     @JvmStatic fun compress(media: Media, output: File, receiver: Set<ReceiverCodec>): TransferPacket =
-        compress(media, output, Codec.Auto, receiver)
+        compress(media, output, Codec.Default, receiver)
 
     /** The receiver set lists actual formats. Omit it to allow all supported formats. */
     @JvmStatic fun compress(media: Media, output: File, codec: Codec, receiver: Set<ReceiverCodec>?): TransferPacket {

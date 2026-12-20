@@ -1,11 +1,11 @@
 // wasm32 C ABI. Each result is copied before Rust releases its allocation.
 export const Kind = Object.freeze({ RAW: 0, PNG: 1, AUDIO: 2, VIDEO: 3, JPEG: 4, HEIC: 5, WEBP: 6, WAV: 7, MOV: 8 });
 export const Codec = Object.freeze({
-  AUTO: 'auto', ORIGINAL: 'original', WEBP_LOSSLESS: 'webpLossless',
+  DEFAULT: 'default', UNCOMPRESSED: 'uncompressed', WEBP_LOSSLESS: 'webpLossless',
   DELTA_BROTLI6: 'deltaBrotli6', BROTLI9: 'brotli9',
 });
 const selectors = new Map([
-  [Codec.AUTO, 0], [Codec.ORIGINAL, 1], [Codec.WEBP_LOSSLESS, 2],
+  [Codec.DEFAULT, 0], [Codec.UNCOMPRESSED, 1], [Codec.WEBP_LOSSLESS, 2],
   [Codec.DELTA_BROTLI6, 3], [Codec.BROTLI9, 4],
 ]);
 const errors = [null, 'invalid', 'limit', 'unsupported', 'buffer', 'internal', 'io',
@@ -60,9 +60,9 @@ export class Wink {
   }
   // Resolve user-supplied values before borrowing handles or awaiting OPFS.
   // Rust decides which codecs apply to this media and receiver.
-  #encoder(kind, codec = Codec.AUTO, receiver) {
+  #encoder(kind, codec = Codec.DEFAULT, receiver) {
     if (!Number.isInteger(kind) || kind < 0 || kind > Kind.MOV) throw RangeError('Invalid kind');
-    if (codec === Codec.AUTO && receiver === undefined) return this.e.wt_pack.bind(this.e, kind);
+    if (codec === Codec.DEFAULT && receiver === undefined) return this.e.wt_pack.bind(this.e, kind);
     const selector = selectors.get(codec);
     if (selector === undefined) throw TypeError('Invalid codec');
     let mask = 15;
@@ -108,7 +108,7 @@ export class Wink {
       const total = a.getSize() + (b?.getSize() ?? 0);
       if (!Number.isSafeInteger(total)) throw new WinkError('limit');
       if (total > MAX_PAYLOAD_BYTES) {
-        const main = b ? this.#encoder(Kind.RAW, Codec.ORIGINAL) : this.#encoder(blockKind(kind), codec, receiver);
+        const main = b ? this.#encoder(Kind.RAW, Codec.UNCOMPRESSED) : this.#encoder(blockKind(kind), codec, receiver);
         const side = b && this.#encoder(Kind.AUDIO, codec, receiver);
         return withOutput(root, created, output => writeStream(output, kind, a, b,
           bytes => this.#packBytes(main, bytes), bytes => this.#packBytes(side, bytes)));

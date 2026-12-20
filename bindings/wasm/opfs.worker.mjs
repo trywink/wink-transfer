@@ -53,8 +53,8 @@ async function verify({module, cases}) {
       const name = add(await pending);
       equal(await read(name), packet);
       equal(await read(add(await api.compress({...paths, receiver: [codec]}))), packet);
-      const original = add(await api.compress({...paths, receiver: [Codec.ORIGINAL]}));
-      equal(await read(original), api.compress({kind, input, audio, codec: Codec.ORIGINAL}));
+      const original = add(await api.compress({...paths, receiver: [Codec.UNCOMPRESSED]}));
+      equal(await read(original), api.compress({kind, input, audio, codec: Codec.UNCOMPRESSED}));
       const decoded = await api.decompress(name);
       add(decoded.main);
       if (decoded.audio) add(decoded.audio);

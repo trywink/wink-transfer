@@ -91,7 +91,7 @@ private class FFmpeg(private val ffmpeg: File) {
             if (encoded.main.length() == 0L) throw TranscodeFailed("FFmpeg produced an empty file")
             if (expected != null && dimensions(encoded.main, directory, "jpeg_pipe") != expected)
                 throw TranscodeFailed("FFmpeg did not restore the full HEIC dimensions")
-            return WinkTransfer.compress(encoded, output, codec = WinkTransfer.Codec.Original)
+            return WinkTransfer.compress(encoded, output, codec = WinkTransfer.Codec.Uncompressed)
         } finally {
             directory.deleteRecursively()
         }

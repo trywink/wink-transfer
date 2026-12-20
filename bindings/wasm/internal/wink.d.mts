@@ -1,12 +1,12 @@
 export declare const Kind: Readonly<{ RAW: 0; PNG: 1; AUDIO: 2; VIDEO: 3; JPEG: 4; HEIC: 5; WEBP: 6; WAV: 7; MOV: 8 }>;
 export type MediaKind = typeof Kind[keyof typeof Kind];
 export declare const Codec: Readonly<{
-  AUTO: 'auto'; ORIGINAL: 'original'; WEBP_LOSSLESS: 'webpLossless';
+  DEFAULT: 'default'; UNCOMPRESSED: 'uncompressed'; WEBP_LOSSLESS: 'webpLossless';
   DELTA_BROTLI6: 'deltaBrotli6'; BROTLI9: 'brotli9';
 }>;
 export type Codec = typeof Codec[keyof typeof Codec];
-export type ReceiverCodec = Exclude<Codec, 'auto'>;
-type CommonCodec = 'auto' | 'original';
+export type ReceiverCodec = Exclude<Codec, 'default'>;
+type CommonCodec = 'default' | 'uncompressed';
 /** Prepared tracks only. Brotli on video applies to the separate audio track. */
 export type Media<T> = {
   input: T;

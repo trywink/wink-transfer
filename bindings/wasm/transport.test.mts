@@ -7,7 +7,7 @@ export function webTransport(api: Wink, socket: WebSocket, video: Uint8Array, vo
   return [new Blob([packet]), new Response(decoded.main), new Blob([decoded.audio])];
 }
 export function selections(api: Wink, bytes: Uint8Array, kind: 0 | 1 | 2) {
-  const receiver: readonly ReceiverCodec[] = [Codec.ORIGINAL, Codec.BROTLI9];
+  const receiver: readonly ReceiverCodec[] = [Codec.UNCOMPRESSED, Codec.BROTLI9];
   const legacy: Media<Uint8Array> = {kind, input: bytes};
   const raw: OwnedBytes = api.compress(legacy);
   const image: OwnedBytes = api.compress({kind: Kind.PNG, input: bytes, codec: Codec.WEBP_LOSSLESS});
@@ -16,7 +16,7 @@ export function selections(api: Wink, bytes: Uint8Array, kind: 0 | 1 | 2) {
   const handle = api.allocate(bytes.length);
   try {
     api.view(handle).set(bytes);
-    const sound: OwnedBytes = api.compress({kind: Kind.AUDIO, input: handle, codec: Codec.AUTO, receiver});
+    const sound: OwnedBytes = api.compress({kind: Kind.AUDIO, input: handle, codec: Codec.DEFAULT, receiver});
     return {raw, image, file, movie, sound};
   } catch (e) {
     if (e instanceof WinkError && (e.code === 'codecUnavailable' || e.code === 'noGain')) return undefined;
@@ -37,7 +37,7 @@ function typeErrors(api: Wink, video: Uint8Array, voice: Uint8Array) {
   // @ts-expect-error Brotli on video requires a separate audio track
   api.compress({kind: Kind.VIDEO, input: video, codec: Codec.BROTLI9});
   // @ts-expect-error receiver capabilities are concrete codecs
-  api.compress({kind: Kind.AUDIO, input: voice, receiver: [Codec.AUTO]});
+  api.compress({kind: Kind.AUDIO, input: voice, receiver: [Codec.DEFAULT]});
   // @ts-expect-error numeric masks are internal
   api.compress({kind: Kind.AUDIO, input: voice, receiver: 15});
   // @ts-expect-error numeric selectors are internal

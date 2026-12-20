@@ -17,7 +17,7 @@ async function verify(url) {
       await writer.close();
     }
     for (const media of [Media.raw(input), Media.png(input), Media.audio(input), Media.video(input, audio)]) {
-      const packet = await api.compress({...media, codec: Codec.ORIGINAL});
+      const packet = await api.compress({...media, codec: Codec.UNCOMPRESSED});
       const restored = await api.restore(TransferPacket.open(remember(packet.name)));
       remember(restored.input);
       if (restored.audio) remember(restored.audio);
@@ -27,7 +27,7 @@ async function verify(url) {
     }
     for (const factory of [Media.jpeg, Media.heic, Media.webp, Media.wav, Media.mov]) {
       const media = factory(input);
-      for (const codec of [Codec.AUTO, Codec.ORIGINAL, Codec.BROTLI9]) {
+      for (const codec of [Codec.DEFAULT, Codec.UNCOMPRESSED, Codec.BROTLI9]) {
         const packet = await api.compress(media, {codec});
         remember(packet.name);
         const restored = await api.restore(packet);

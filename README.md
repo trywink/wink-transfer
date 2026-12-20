@@ -14,7 +14,7 @@ Pack on one platform. Restore on another.</p>
 
 [Install prebuilt packages](docs/INSTALLATION.md) · [GitHub Releases](https://github.com/trywink/wink-transfer/releases)
 
-Use a published version in place of `1.2.3` in the guides. The packages include the Rust core.
+The examples use [default compression](docs/CODECS.md). It selects a lossless encoding for each file.
 
 ## Swift
 

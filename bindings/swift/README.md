@@ -46,7 +46,7 @@ Send `packet.file` with your transport. On receipt, pass `TransferPacket(file: r
 
 ## Choose a codec
 
-| Media | Additional codec choices beyond `.auto` and `.original` |
+| Media | Additional codec choices beyond `.default` and `.uncompressed` |
 |---|---|
 | `.png(image)` | `.webPLossless` for eligible RGB8 or RGBA8 images, `.deltaBrotli6` for eligible RGBA16 |
 | `.jpeg(file)`, `.heic(file)`, `.webp(file)`, `.wav(file)`, `.mov(file)` | `.brotli9` on the entire file, restored byte for byte |
@@ -57,7 +57,7 @@ Send `packet.file` with your transport. On receipt, pass `TransferPacket(file: r
 Omit `codec:` for automatic selection. To force a codec, use the same options and unchanged files for measurement and compression.
 
 ```swift
-let peer: Receiver = [.original, .webPLossless]
+let peer: Receiver = [.uncompressed, .webPLossless]
 let source = Media.png(imageURL)
 let bytes = try WinkTransfer.packetSize(for: source, codec: .webPLossless, receiver: peer)
 let packet = try WinkTransfer.compress(source, to: packetURL, codec: .webPLossless, receiver: peer)

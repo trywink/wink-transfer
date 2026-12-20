@@ -9,14 +9,14 @@ The shared Rust core ran on an Apple M3 Max. Each row gives the median of five t
 | Input | Input (bytes) | Packet (bytes) | Size change | Compress (ms) | Restore (ms) | Stored as |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | color.png | 9,939,379 | 7,539,735 | 24.14% smaller | 48.694 | 257.864 | Lossless WebP |
-| frame.png | 10,102,073 | 10,102,109 | +36 bytes | 2.204 | 3.042 | Original |
+| frame.png | 10,102,073 | 10,102,109 | +36 bytes | 2.204 | 3.042 | Uncompressed |
 | gradient.png | 9,468,363 | 8,342,742 | 11.89% smaller | 388.488 | 986.959 | Delta + Brotli 6 |
-| frame.jpg | 10,282,520 | 10,282,556 | +36 bytes | 69.418 | 3.098 | Original |
-| frame.heic | 9,681,864 | 9,681,900 | +36 bytes | 63.008 | 4.405 | Original |
-| frame.webp | 9,975,566 | 9,975,602 | +36 bytes | 64.861 | 4.337 | Original |
+| frame.jpg | 10,282,520 | 10,282,556 | +36 bytes | 69.418 | 3.098 | Uncompressed |
+| frame.heic | 9,681,864 | 9,681,900 | +36 bytes | 63.008 | 4.405 | Uncompressed |
+| frame.webp | 9,975,566 | 9,975,602 | +36 bytes | 64.861 | 4.337 | Uncompressed |
 | music.m4a | 10,103,575 | 6,319,002 | 37.46% smaller | 962.639 | 41.605 | Brotli 9 |
 | note.wav | 9,984,078 | 8,505,295 | 14.81% smaller | 961.999 | 67.602 | Brotli 9 |
-| clip.mp4 | 10,008,181 | 10,008,217 | +36 bytes | 2.512 | 3.019 | Original |
+| clip.mp4 | 10,008,181 | 10,008,217 | +36 bytes | 2.512 | 3.019 | Uncompressed |
 | clip.mov | 10,269,565 | 10,254,944 | 0.14% smaller | 86.644 | 7.469 | Brotli 9 |
 | clip.mp4 + narration.m4a | 10,258,823 | 10,256,013 | 0.03% smaller | 6.776 | 4.065 | Brotli 9 on audio |
 

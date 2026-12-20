@@ -106,7 +106,7 @@ final class NativeMediaTests: XCTestCase {
         let transform = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 176, ty: 0)
         try await makeSilentVideo(at: source, transform: transform)
         let before = try Data(contentsOf: source)
-        for profile in [WinkTransfer.NativeVideoCodec.auto, .hevc900, .hevc900GOP5] {
+        for profile in [WinkTransfer.NativeVideoCodec.default, .hevc900, .hevc900GOP5] {
             let output = root.appendingPathComponent(UUID().uuidString + ".mp4")
             try await WinkTransfer.compress(native: .video(source, codec: profile), to: output)
             let tracks = try await AVURLAsset(url: output).loadTracks(withMediaType: .video)
@@ -132,7 +132,7 @@ final class NativeMediaTests: XCTestCase {
             let size = try await XCTUnwrap(tracks.first).load(.naturalSize)
             XCTAssertEqual(size, CGSize(width: width, height: height))
             let before = try Data(contentsOf: source)
-            for profile in [WinkTransfer.NativeVideoCodec.auto, .hevc900, .hevc900GOP5] {
+            for profile in [WinkTransfer.NativeVideoCodec.default, .hevc900, .hevc900GOP5] {
                 let output = root.appendingPathComponent(UUID().uuidString + ".mp4")
                 do {
                     try await WinkTransfer.compress(native: .video(source, codec: profile), to: output)
@@ -171,7 +171,7 @@ final class NativeMediaTests: XCTestCase {
         let source = root.appendingPathComponent("voice.wav")
         try makeVoice(at: source)
         let before = try Data(contentsOf: source)
-        for (profile, rate) in [(WinkTransfer.NativeAudioCodec.auto, 16_000), (.aac16, 16_000), (.aac32, 24_000)] {
+        for (profile, rate) in [(WinkTransfer.NativeAudioCodec.default, 16_000), (.aac16, 16_000), (.aac32, 24_000)] {
             let output = root.appendingPathComponent(UUID().uuidString + ".m4a")
             try await WinkTransfer.compress(native: .audio(source, codec: profile), to: output, receiver: .aac)
             let data = try Data(contentsOf: output)
