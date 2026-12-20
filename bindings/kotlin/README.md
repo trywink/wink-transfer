@@ -4,26 +4,34 @@ Use typed files to create and restore packets on macOS or Linux. Inputs above 64
 
 ## Run the example
 
-Install JDK 21, Gradle 8.14.3, Kotlin, a C compiler and Rust with Cargo. Set `JAVA_HOME` to the JDK and put `kotlinc` on your path. Run the [example](example/src/main/kotlin/Main.kt) from the repository root.
+With JDK 21 and Gradle 8.14.3, run the [PNG round-trip test](example/src/test/kotlin/PngRoundTripTest.kt) against a packaged JAR for your platform. It checks the restored media type, dimensions and pixel color including alpha.
 
 ```sh
-./bindings/kotlin/build.sh
-gradle -p bindings/kotlin/example run
+gradle -p bindings/kotlin/example test -PwinkJar=/absolute/path/to/wink-transfer-0.1.0-macos-arm64.jar
 ```
+
+To build from source, install Kotlin 2.2.20, a C compiler and Rust with Cargo. Set `JAVA_HOME` and put `kotlinc` on your path. From the repository root, run `./bindings/kotlin/build.sh`, then `gradle -p bindings/kotlin/example test`.
 
 ## Add to a Gradle application
 
-In your Kotlin/JVM application's `build.gradle.kts`, point to the output directory for your platform. This example assumes sibling repositories and the Gradle application plugin.
+Pick a version and classifier listed in [GitHub Releases](https://github.com/trywink/wink-transfer/releases). The JAR includes JNI for a single platform and loads it from the JVM temporary directory. The directory must allow native code execution.
+
+In `build.gradle.kts`, replace the example version and classifier with your release and JVM architecture.
 
 ```kotlin
-val nativeDir = file("../wink-transfer/bindings/kotlin/build")
-dependencies { implementation(files(nativeDir.resolve("wink-transfer.jar"))) }
-tasks.named<JavaExec>("run") {
-    systemProperty("java.library.path", nativeDir.absolutePath)
+repositories {
+    mavenCentral()
+    ivy {
+        url = uri("https://github.com/trywink/wink-transfer/releases/download/")
+        patternLayout { artifact("[revision]/[artifact]-[revision]-[classifier].[ext]") }
+        metadataSources { artifact() }
+        content { includeModule("dev.trywink", "wink-transfer") }
+    }
 }
+dependencies { implementation("dev.trywink:wink-transfer:0.1.0:macos-arm64@jar") }
 ```
 
-For deployment, ship the matching `libwink_transfer_jni.dylib` or `libwink_transfer_jni.so` and set `-Djava.library.path` to its directory when starting the JVM.
+For a local JAR, use `implementation(files("libs/wink-transfer-0.1.0-macos-arm64.jar"))` instead.
 
 ## Write and restore a packet
 
@@ -88,4 +96,18 @@ Conversion can change colors and discard metadata and additional tracks. The sou
 
 ## Android
 
-With `ANDROID_NDK_HOME` set and the `aarch64-linux-android` Rust target installed, run `./bindings/kotlin/android.sh` to generate `target/android/wink-transfer.aar` for arm64-v8a, API 24 or later. Include it with `implementation(files("libs/wink-transfer.aar"))` after copying it to your module's `libs` directory.
+Use the arm64-v8a AAR on Android API 24 or later. This artifact includes JNI and excludes the desktop FFmpeg adapter.
+
+```kotlin
+repositories {
+    ivy {
+        url = uri("https://github.com/trywink/wink-transfer/releases/download/")
+        patternLayout { artifact("[revision]/[artifact]-[revision].[ext]") }
+        metadataSources { artifact() }
+        content { includeModule("dev.trywink", "wink-transfer-android") }
+    }
+}
+dependencies { implementation("dev.trywink:wink-transfer-android:0.1.0@aar") }
+```
+
+To build locally, set `ANDROID_NDK_HOME` to NDK r28c, install the `aarch64-linux-android` Rust target and run `./bindings/kotlin/android.sh`. Copy `target/android/wink-transfer.aar` to the module's `libs` directory and add `implementation(files("libs/wink-transfer.aar"))`.

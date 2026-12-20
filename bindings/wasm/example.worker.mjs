@@ -1,6 +1,6 @@
 import { loadWinkTransfer, Media } from './index.mjs';
 
-async function roundTrip() {
+async function testPngRoundTrip() {
   const transfer = await loadWinkTransfer(new URL('./wink_transfer.wasm', import.meta.url));
   const root = await navigator.storage.getDirectory();
   const canvas = new OffscreenCanvas(512, 256);
@@ -31,12 +31,17 @@ async function roundTrip() {
 
     const read = async path => (await root.getFileHandle(path)).getFile();
     const packetSize = (await read(packet.name)).size;
+    if (!packetSize) throw Error('Empty packet');
     const bitmap = await createImageBitmap(await read(restored.input));
     if (bitmap.width !== canvas.width || bitmap.height !== canvas.height) throw Error('Size changed');
     ctx.clearRect(0, 0, 512, 256);
     ctx.drawImage(bitmap, 0, 0);
     const result = pixels();
-    if (!original.every((channel, i) => channel === result[i])) throw Error('Pixels changed');
+    const mismatch = original.findIndex((channel, i) => channel !== result[i]);
+    if (mismatch !== -1) {
+      const pixel = Math.floor(mismatch / 4);
+      throw Error(`Pixel changed at (${pixel % canvas.width}, ${Math.floor(pixel / canvas.width)})`);
+    }
     return { bitmap, packetSize, pngSize: png.size };
   } finally {
     await Promise.all(files.map(path => root.removeEntry(path)));
@@ -44,7 +49,7 @@ async function roundTrip() {
 }
 
 try {
-  const result = await roundTrip();
+  const result = await testPngRoundTrip();
   self.postMessage(result, [result.bitmap]);
 } catch (error) {
   self.postMessage({ error: String(error) });

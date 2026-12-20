@@ -2,31 +2,40 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wink Transfer · PNG round trip</title>
+<title>Wink Transfer · PNG round-trip test</title>
+<link rel="icon" href="data:,">
 <style>
   body { max-width: 38rem; margin: 10vh auto; padding: 1rem; background: #fff7ef; color: #16161f; font: 1rem/1.5 system-ui; }
+  [data-result="pass"] { color: #00694d; }
+  [data-result="fail"] { color: #b1223d; }
   canvas { width: 100%; border-radius: 1rem; }
 </style>
-<h1>Wink Transfer</h1>
-<p id="status" role="status">Creating a PNG and restoring it in a worker…</p>
+<h1>PNG round-trip test</h1>
+<p id="status" role="status" data-result="running">Creating a PNG and restoring it in a worker…</p>
 <canvas hidden width="512" height="256" aria-label="Restored synthetic image"></canvas>
 <script type="module">
   const status = document.querySelector('#status');
   const canvas = document.querySelector('canvas');
+  function fail(message) {
+    status.dataset.result = 'fail';
+    status.textContent = 'FAIL · ' + message;
+  }
   const worker = new Worker('./example.worker.mjs', { type: 'module' });
   worker.onerror = event => {
-    status.textContent = event.message || 'Could not load worker';
     worker.terminate();
+    fail(event.message || 'Could not load worker');
   };
   worker.onmessage = ({ data }) => {
     worker.terminate();
     if (data.error) {
-      status.textContent = data.error;
+      fail(data.error);
       return;
     }
-    canvas.getContext('bitmaprenderer').transferFromImageBitmap(data.bitmap);
+    canvas.getContext('2d').drawImage(data.bitmap, 0, 0);
+    data.bitmap.close();
     canvas.hidden = false;
-    status.textContent = `Pixels match. PNG ${data.pngSize} bytes · Packet ${data.packetSize} bytes`;
+    status.dataset.result = 'pass';
+    status.textContent = `PASS · Pixels match. PNG ${data.pngSize} bytes · Packet ${data.packetSize} bytes`;
   };
 </script>
 </html>

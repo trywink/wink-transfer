@@ -20,13 +20,19 @@ In Xcode, add `bindings/swift/Apple` as a local package and select **WinkTransfe
 
 ## Run the example
 
-After building the XCFramework above, run the [SwiftPM example](example/Sources/main.swift) from the repository root.
+The [Swift Testing example](Apple/Tests/FileTests/PNGExample.swift) checks that the packet is smaller for [this PNG](Apple/Tests/FileTests/Stripes.png) and that every restored pixel matches. Use Xcode 16+ on Apple silicon.
+
+With the [prebuilt Swift package](../../docs/INSTALLATION.md#swift), run the test from your project root.
 
 ```sh
-swift run --package-path bindings/swift/example -j 2 PNGExample
+swift test --package-path vendor/WinkTransfer --filter pngRoundTrip
 ```
 
-Expect `PNG OK` after a one-pixel grayscale PNG round trip. The example removes its temporary files.
+From a source checkout, build the XCFramework above and run the same test.
+
+```sh
+swift test --package-path bindings/swift/Apple --filter pngRoundTrip
+```
 
 ## Transfer a PNG
 

@@ -1,0 +1,83 @@
+"""Check the complete distribution before preparing the final SwiftPM tag."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import zipfile
+
+
+PLATFORMS = ("linux-arm64", "linux-x86_64", "macos-arm64", "macos-x86_64")
+XC = "CWinkTransfer.xcframework.zip"
+SWIFT = "WinkTransfer-SwiftPM.zip"
+
+
+def check(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def verify_zip(path, required):
+    with zipfile.ZipFile(path) as archive:
+        check(archive.testzip() is None, f"Corrupt archive: {path}")
+        for name in required:
+            check(archive.getinfo(name).file_size > 0, f"Empty {name} in {path}")
+        for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+            key = "META-INF/" + name if path.suffix in (".jar", ".aar") else name
+            if path.name != XC:
+                check(archive.read(key) == Path(name).read_bytes(), f"Stale {key} in {path}")
+
+
+def assemble(dist, version):
+    check(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version), "Invalid version")
+    check(digest(Path("Cargo.lock")) in Path("THIRD_PARTY_NOTICES.md").read_text(),
+          "Review notices after changing Cargo.lock")
+    web = f"wink-transfer-web-{version}.tgz"
+    android = f"wink-transfer-android-{version}.aar"
+    jars = {p: f"wink-transfer-{version}-{p}.jar" for p in PLATFORMS}
+    required = {XC, SWIFT, web, android, *jars.values()}
+    difference = required.symmetric_difference(p.name for p in dist.iterdir())
+    check(not difference, f"Missing or unexpected release assets: {sorted(difference)}")
+    verify_zip(dist / XC, [f"CWinkTransfer.xcframework/{p}/libwink_transfer.a"
+                           for p in ("ios-arm64", "ios-arm64-simulator", "macos-arm64")])
+    verify_zip(dist / SWIFT, ["Package.swift", XC, "bindings/swift/WinkTransfer.swift"])
+    with zipfile.ZipFile(dist / SWIFT) as package:
+        check(package.read(XC) == (dist / XC).read_bytes(), "Local and remote XCFrameworks differ")
+    verify_zip(dist / android, ["classes.jar", "AndroidManifest.xml",
+                                "jni/arm64-v8a/libwink_transfer_jni.so"])
+    for platform, jar in jars.items():
+        ext = "so" if platform.startswith("linux") else "dylib"
+        verify_zip(dist / jar, ["dev/trywink/transfer/WinkTransfer.class",
+                                f"dev/trywink/transfer/native/libwink_transfer_jni.{ext}"])
+    with tarfile.open(dist / web, "r:gz") as tgz:
+        info = json.load(tgz.extractfile("package/package.json"))
+        check(info["version"] == version and info["name"] == "@trywink/transfer", "Wrong web package")
+        for name in ("index.mjs", "index.d.mts", "wink.mjs", "wink.d.mts", "wink_transfer.wasm"):
+            check(tgz.getmember("package/" + name).size > 0, f"Empty {name}")
+        for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+            check(tgz.extractfile("package/" + name).read() == Path(name).read_bytes(), name)
+    manifest = subprocess.check_output([sys.executable, "scripts/release/swift-manifest.py",
+                                        version, str(dist / XC)], text=True)
+    check(digest(dist / XC) in manifest, "SwiftPM checksum mismatch")
+    with Path("Package.swift").open("x") as output:
+        output.write(manifest)
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        shutil.copyfile(name, dist / name)
+    sums = "".join(f"{digest(p)}  {p.name}\n" for p in sorted(dist.iterdir()))
+    (dist / "SHA256SUMS").write_text(sums)
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("version")
+    cli.add_argument("dist", type=Path)
+    args = cli.parse_args()
+    assemble(args.dist, args.version)

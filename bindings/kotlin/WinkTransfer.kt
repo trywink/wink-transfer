@@ -129,8 +129,33 @@ object WinkTransfer {
     private const val WEBP = 6
     private const val WAV = 7
     private const val MOV = 8
+    private fun loadNativeLibrary() {
+        val name = "wink_transfer_jni"
+        if (System.getProperty("java.vm.name") == "Dalvik") {
+            System.loadLibrary(name)
+            return
+        }
+        val fileName = System.mapLibraryName(name)
+        val native = WinkTransfer::class.java.getResourceAsStream("/dev/trywink/transfer/native/$fileName")
+        if (native == null) {
+            // Local builds supply JNI via the platform loader.
+            System.loadLibrary(name)
+            return
+        }
+        native.use { input ->
+            val file = java.io.File.createTempFile("wink-transfer-", "-$fileName")
+            try {
+                file.outputStream().use { input.copyTo(it) }
+                System.load(file.absolutePath)
+            } finally {
+                // Both supported desktop platforms allow unlinking a loaded library.
+                if (!file.delete()) file.deleteOnExit()
+            }
+        }
+    }
+
     init {
-        System.loadLibrary("wink_transfer_jni")
+        loadNativeLibrary()
         check(version() == 1) { "Unsupported Wink Transfer ABI" }
     }
     private class Packet(val kind: Int, val main: ByteArray, val audio: ByteArray) {

@@ -4,7 +4,23 @@ Use a dedicated module worker on HTTPS or localhost. Each input must already exi
 
 ## Run the example
 
-From the repository root, use Rust, Python 3 and a recent Chrome browser. Serve just the example files in a temporary directory.
+The [worker test](example.worker.mjs) generates a 512 × 256 PNG, compresses it, restores it and checks the media type, dimensions and every RGBA channel. It removes its OPFS files after the test. Use a recent Chrome browser and Python 3. Run either set of commands from the repository root.
+
+### With a prebuilt package
+
+Put the matching `wink-transfer-web-<version>.tgz` in your Downloads folder. Replace the example version with the one you downloaded.
+
+```sh
+version=0.1.0
+demo=$(mktemp -d)
+tar -xzf "$HOME/Downloads/wink-transfer-web-$version.tgz" --strip-components=1 -C "$demo"
+cp bindings/wasm/example.html bindings/wasm/example.worker.mjs "$demo/"
+python3 -m http.server 8080 --bind 127.0.0.1 --directory "$demo"
+```
+
+### From source
+
+Install Rust with rustup, then build the WebAssembly module.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -16,7 +32,11 @@ cp target/wasm32-unknown-unknown/release/wink_transfer.wasm "$demo/"
 python3 -m http.server 8080 --bind 127.0.0.1 --directory "$demo"
 ```
 
-Open [the example](http://127.0.0.1:8080/example.html). The worker generates a PNG, compresses it, restores it, compares every pixel and removes its OPFS files. Look for **Pixels match** and the two file sizes above the restored image. Press Ctrl+C to stop the server.
+### Check the result
+
+Open [the test page](http://127.0.0.1:8080/example.html). **PASS · Pixels match** appears above the restored preview with the PNG and packet sizes. **FAIL** shows the error. Reload to rerun. Press Ctrl+C to stop the server.
+
+For browser automation, wait for `#status[data-result="pass"]` or `#status[data-result="fail"]` and assert that the result is `pass`.
 
 ## Build and serve
 
