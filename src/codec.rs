@@ -1,0 +1,156 @@
+//! Encoder requests and receiver capabilities. Wire codec IDs stay local to v1.
+use crate::{image, media, Error, Result};
+
+/// Failures from the three encoding APIs with an explicit codec request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CodecError {
+    /// An existing input, codec, packet or file operation failed.
+    Native(Error),
+    /// No requested codec is compatible with the input and receiver.
+    CodecUnavailable,
+    /// The chosen transform did not shorten its component as v1 requires.
+    NoGain,
+}
+
+pub type CodecResult<T> = std::result::Result<T, CodecError>;
+
+impl From<Error> for CodecError {
+    fn from(error: Error) -> Self {
+        Self::Native(error)
+    }
+}
+
+impl CodecError {
+    // Auto with all flags always permits Original. A selection error here
+    // would indicate a bug in that invariant.
+    pub(crate) fn for_auto(self) -> Error {
+        match self {
+            Self::Native(error) => error,
+            Self::CodecUnavailable | Self::NoGain => Error::Internal,
+        }
+    }
+}
+
+/// Encoder preference. Only Auto allows a fallback to the original component.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Codec {
+    Auto = 0,
+    Original = 1,
+    WebpLossless = 2,
+    DeltaBrotli6 = 3,
+    Brotli9 = 4,
+}
+
+impl TryFrom<u32> for Codec {
+    type Error = Error;
+
+    fn try_from(value: u32) -> Result<Self> {
+        match value {
+            0 => Ok(Self::Auto),
+            1 => Ok(Self::Original),
+            2 => Ok(Self::WebpLossless),
+            3 => Ok(Self::DeltaBrotli6),
+            4 => Ok(Self::Brotli9),
+            _ => Err(Error::Unsupported),
+        }
+    }
+}
+
+/// Encodings accepted by the receiver. Combine flags with `|`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(transparent)]
+pub struct CodecSupport(u32);
+
+impl CodecSupport {
+    pub const NONE: Self = Self(0);
+    pub const ORIGINAL: Self = Self(1);
+    pub const WEBP_LOSSLESS: Self = Self(2);
+    pub const DELTA_BROTLI6: Self = Self(4);
+    pub const BROTLI9: Self = Self(8);
+    pub const ALL: Self = Self(15);
+
+    pub const fn bits(self) -> u32 {
+        self.0
+    }
+
+    pub const fn contains(self, flags: Self) -> bool {
+        self.0 & flags.0 == flags.0
+    }
+}
+
+impl TryFrom<u32> for CodecSupport {
+    type Error = Error;
+
+    fn try_from(bits: u32) -> Result<Self> {
+        if bits & !Self::ALL.0 != 0 {
+            return Err(Error::Unsupported);
+        }
+        Ok(Self(bits))
+    }
+}
+
+impl std::ops::BitOr for CodecSupport {
+    type Output = Self;
+
+    fn bitor(self, rhs: Self) -> Self {
+        Self(self.0 | rhs.0)
+    }
+}
+
+/// Each v1 input has at most one transform, determined by kind and PNG depth.
+/// Filter before reading tracks or decoding pixels.
+pub(crate) struct Selection(CodecSupport);
+
+impl Selection {
+    pub fn new(
+        kind: u32,
+        has_audio: bool,
+        codec: Codec,
+        supported: CodecSupport,
+    ) -> CodecResult<Self> {
+        use CodecSupport as S;
+        let compatible = S::ORIGINAL
+            | match kind {
+                1 => S::WEBP_LOSSLESS | S::DELTA_BROTLI6,
+                2 => S::BROTLI9,
+                3 if has_audio => S::BROTLI9,
+                0 | 3 => S::NONE,
+                _ => return Err(Error::Unsupported.into()),
+            };
+        let request = match codec {
+            Codec::Auto => S::ALL,
+            Codec::Original => S::ORIGINAL,
+            Codec::WebpLossless => S::WEBP_LOSSLESS,
+            Codec::DeltaBrotli6 => S::DELTA_BROTLI6,
+            Codec::Brotli9 => S::BROTLI9,
+        };
+        let allowed = CodecSupport(compatible.0 & request.0 & supported.0);
+        if allowed == S::NONE {
+            return Err(CodecError::CodecUnavailable);
+        }
+        Ok(Self(allowed))
+    }
+
+    pub fn original_only(&self) -> bool {
+        self.0 == CodecSupport::ORIGINAL
+    }
+
+    /// None keeps the original bytes. A transform must shorten its component.
+    pub fn encode(&self, input: &[u8]) -> CodecResult<Option<(u8, Vec<u8>)>> {
+        if self.original_only() {
+            return Ok(None);
+        }
+        let candidate = if self.0.contains(CodecSupport::BROTLI9) {
+            Some((3, media::compress(input)?))
+        } else {
+            image::compress(input, self.0)?
+        };
+        match candidate {
+            Some((wire, bytes)) if bytes.len() < input.len() => Ok(Some((wire, bytes))),
+            _ if self.0.contains(CodecSupport::ORIGINAL) => Ok(None),
+            Some(_) => Err(CodecError::NoGain),
+            None => Err(CodecError::CodecUnavailable),
+        }
+    }
+}

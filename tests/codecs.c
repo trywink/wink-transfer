@@ -1,0 +1,107 @@
+#if defined(__APPLE__)
+#define _DARWIN_C_SOURCE 1
+#else
+#define _POSIX_C_SOURCE 200809L
+#endif
+#undef NDEBUG
+#include "wink_transfer.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#if !defined(_WIN32) && !defined(__wasm__)
+#include <unistd.h>
+#endif
+
+_Static_assert(WT_CODEC_AUTO == 0 && WT_CODEC_ORIGINAL == 1 &&
+               WT_CODEC_WEBP_LOSSLESS == 2 && WT_CODEC_DELTA_BROTLI6 == 3 &&
+               WT_CODEC_BROTLI9 == 4, "codec values");
+_Static_assert(WT_SUPPORT_ORIGINAL == 1 && WT_SUPPORT_WEBP_LOSSLESS == 2 &&
+               WT_SUPPORT_DELTA_BROTLI6 == 4 && WT_SUPPORT_BROTLI9 == 8 &&
+               WT_SUPPORT_ALL == 15, "receiver flags");
+
+static const uint8_t video[] = {'v', 'i', 'd', 'e', 'o'};
+static const uint8_t voice[4096] = {0};
+
+static void memory(void) {
+    WtBuffer old = {0}, packet = {0};
+    assert(wt_version() == 1);
+    assert(wt_pack(WT_VIDEO, video, sizeof video, voice, sizeof voice, &old) == 0);
+    assert(wt_pack_with_codec(WT_VIDEO, WT_CODEC_BROTLI9, WT_SUPPORT_BROTLI9,
+                              video, sizeof video, voice, sizeof voice, &packet) == 0);
+    assert(packet.len == 55 && packet.data[5] == 3);
+    assert(old.len == packet.len && memcmp(old.data, packet.data, old.len) == 0);
+    wt_free(&old);
+    wt_free(&packet);
+
+    assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_AUTO, WT_SUPPORT_ORIGINAL,
+                              voice, sizeof voice, NULL, 0, &packet) == 0);
+    assert(packet.len == 36 + sizeof voice && packet.data[5] == 0);
+    assert(memcmp(packet.data + 36, voice, sizeof voice) == 0);
+    wt_free(&packet);
+
+    const uint32_t all = WT_SUPPORT_ALL;
+    assert(wt_pack_with_codec(WT_AUDIO, 5, all, voice, 1, NULL, 0, &packet) == 3);
+    assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_AUTO, 16, voice, 1, NULL, 0, &packet) == 3);
+    assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_AUTO, 0, voice, 1, NULL, 0, &packet) == 8);
+    assert(wt_pack_with_codec(WT_VIDEO, WT_CODEC_BROTLI9, all, video, 1, NULL, 0, &packet) == 8);
+    assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_BROTLI9, all, voice, 1, NULL, 0, &packet) == 9);
+    assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_AUTO, WT_SUPPORT_BROTLI9,
+                              voice, 1, NULL, 0, &packet) == 9);
+    assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_BROTLI9, all, NULL, 1, NULL, 0, &packet) == 1);
+    assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_BROTLI9, all, NULL, SIZE_MAX, NULL, 1, &packet) == 2);
+    assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_BROTLI9, all, voice, 1, NULL, 0, NULL) == 1);
+    assert(!packet.data && !packet.len);
+    wt_free(&packet);
+}
+
+#if !defined(_WIN32) && !defined(__wasm__)
+#define PATH_ARGS(name) (const uint8_t *)(name), strlen(name)
+static void files(void) {
+    char dir[4096], input[4120], out[4120];
+    const char *tmp = getenv("TMPDIR");
+    int n = snprintf(dir, sizeof dir, "%s/wt-codecs-XXXXXX", tmp && tmp[0] == '/' ? tmp : "/tmp");
+    assert(n > 0 && (size_t)n < sizeof dir && mkdtemp(dir));
+    snprintf(input, sizeof input, "%s/input", dir);
+    snprintf(out, sizeof out, "%s/out", dir);
+    FILE *f = fopen(input, "wb");
+    assert(f && fwrite(voice, 1, sizeof voice, f) == sizeof voice && fclose(f) == 0);
+
+    const uint32_t codec = WT_CODEC_BROTLI9, accept = WT_SUPPORT_BROTLI9;
+    size_t size = SIZE_MAX;
+    assert(wt_packet_size_with_codec(WT_AUDIO, codec, accept, PATH_ARGS(input), NULL, 0, NULL) == 1);
+    assert(wt_packet_size_with_codec(WT_AUDIO, codec, 0, PATH_ARGS(input), NULL, 0, &size) == 8);
+    assert(size == 0);
+    assert(wt_compress_file_with_codec(WT_AUDIO, codec, 0, PATH_ARGS(input),
+                                       NULL, 0, PATH_ARGS(out)) == 8);
+    assert(access(out, F_OK) == -1);
+    assert(wt_packet_size_with_codec(WT_AUDIO, codec, accept, PATH_ARGS(input), NULL, 0, &size) == 0);
+    assert(size == 50 && access(out, F_OK) == -1);
+    assert(wt_compress_file_with_codec(WT_AUDIO, codec, accept, PATH_ARGS(input),
+                                       NULL, 0, PATH_ARGS(out)) == 0);
+    uint8_t bytes[51];
+    f = fopen(out, "rb");
+    assert(f && fread(bytes, 1, sizeof bytes, f) == size && fclose(f) == 0);
+    WtBuffer packet = {0};
+    assert(wt_pack_with_codec(WT_AUDIO, codec, accept, voice, sizeof voice, NULL, 0, &packet) == 0);
+    assert(packet.len == size && memcmp(bytes, packet.data, size) == 0);
+    wt_free(&packet);
+    assert(remove(out) == 0);
+
+    f = fopen(input, "wb");
+    assert(f && fputc(42, f) == 42 && fclose(f) == 0);
+    assert(wt_packet_size_with_codec(WT_AUDIO, codec, accept, PATH_ARGS(input), NULL, 0, &size) == 9);
+    assert(size == 0);
+    assert(wt_compress_file_with_codec(WT_AUDIO, codec, accept, PATH_ARGS(input),
+                                       NULL, 0, PATH_ARGS(out)) == 9);
+    assert(remove(input) == 0 && rmdir(dir) == 0);
+}
+#endif
+
+int main(void) {
+    memory();
+#if !defined(_WIN32) && !defined(__wasm__)
+    files();
+#endif
+    return 0;
+}

@@ -1,8 +1,30 @@
 export declare const Kind: Readonly<{ RAW: 0; PNG: 1; AUDIO: 2; VIDEO: 3 }>;
 export type MediaKind = 0 | 1 | 2 | 3;
-export type Media<T> =
-  | { kind: 0 | 1 | 2; input: T; audio?: never }
-  | { kind: 3; input: T; audio?: T };
+export declare const Codec: Readonly<{
+  AUTO: 'auto'; ORIGINAL: 'original'; WEBP_LOSSLESS: 'webpLossless';
+  DELTA_BROTLI6: 'deltaBrotli6'; BROTLI9: 'brotli9';
+}>;
+export type Codec = typeof Codec[keyof typeof Codec];
+export type ReceiverCodec = Exclude<Codec, 'auto'>;
+type CommonCodec = 'auto' | 'original';
+/** Prepared tracks only. Brotli on video applies to the separate audio track. */
+export type Media<T> = {
+  input: T;
+  /** Omit to allow every WNKT1 codec. An empty list permits none. */
+  receiver?: readonly ReceiverCodec[];
+} & (
+  | { kind: 0; audio?: never; codec?: CommonCodec }
+  | { kind: 1; audio?: never; codec?: CommonCodec | 'webpLossless' | 'deltaBrotli6' }
+  | { kind: 2; audio?: never; codec?: CommonCodec | 'brotli9' }
+  | { kind: 3; audio?: T; codec?: CommonCodec }
+  | { kind: 3; audio: T; codec: CommonCodec | 'brotli9' }
+);
+export type WinkErrorCode = 'invalid' | 'limit' | 'unsupported' | 'buffer' | 'internal'
+  | 'io' | 'exists' | 'codecUnavailable' | 'noGain' | 'unknown';
+export declare class WinkError extends Error {
+  constructor(code: WinkErrorCode);
+  readonly code: WinkErrorCode;
+}
 export declare const MAX_PAYLOAD_BYTES: 67108864;
 /** Independent copy of the decoded or packed bytes, safe for Blob and Response. */
 export type OwnedBytes = Uint8Array & { readonly buffer: ArrayBuffer };

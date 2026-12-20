@@ -1,7 +1,9 @@
 //! Path APIs for stable, local files in app-controlled directories.
 //! Unchanged data (in particular the video track) is streamed to staged output.
-use crate::{image, media, packet, Error, Result, MAX};
-use std::borrow::Cow;
+use crate::{
+    codec::Selection, image, media, packet, Codec, CodecError, CodecResult, CodecSupport, Error,
+    Result, MAX,
+};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::OpenOptionsExt;
@@ -14,6 +16,11 @@ impl From<io::Error> for Error {
             io::ErrorKind::UnexpectedEof => Error::Invalid,
             _ => Error::Io,
         }
+    }
+}
+impl From<io::Error> for CodecError {
+    fn from(error: io::Error) -> Self {
+        Self::Native(error.into())
     }
 }
 fn check(p: &Path) -> Result<()> {
@@ -79,88 +86,128 @@ fn stream(
 }
 
 pub fn compress_file(kind: u32, input: &Path, audio: Option<&Path>, output: &Path) -> Result<()> {
-    prepare(kind, input, audio, Some(output)).map(|_| ())
+    compress_file_with_codec(kind, Codec::Auto, CodecSupport::ALL, input, audio, output)
+        .map_err(CodecError::for_auto)
+}
+
+/// Write a v1 packet using only encodings accepted by the receiver.
+pub fn compress_file_with_codec(
+    kind: u32,
+    codec: Codec,
+    supported: CodecSupport,
+    input: &Path,
+    audio: Option<&Path>,
+    output: &Path,
+) -> CodecResult<()> {
+    prepare(kind, codec, supported, input, audio, Some(output)).map(|_| ())
 }
 
 /// Exact v1 length before encryption. Unchanged tracks use only file metadata.
 pub fn packet_size(kind: u32, input: &Path, audio: Option<&Path>) -> Result<usize> {
-    prepare(kind, input, audio, None)
+    packet_size_with_codec(kind, Codec::Auto, CodecSupport::ALL, input, audio)
+        .map_err(CodecError::for_auto)
 }
 
-fn prepare(kind: u32, input: &Path, audio: Option<&Path>, output: Option<&Path>) -> Result<usize> {
+/// Measure the same request as `compress_file_with_codec` without creating a packet.
+pub fn packet_size_with_codec(
+    kind: u32,
+    codec: Codec,
+    supported: CodecSupport,
+    input: &Path,
+    audio: Option<&Path>,
+) -> CodecResult<usize> {
+    prepare(kind, codec, supported, input, audio, None)
+}
+
+// Keep the file positioned for streaming unless a codec needs the bytes.
+// If a transform loses, reuse the bytes already read for it.
+struct Track {
+    file: File,
+    original: usize,
+    buffered: Option<Vec<u8>>,
+}
+
+impl Track {
+    fn open(path: &Path, limit: usize) -> Result<Self> {
+        let (file, original) = source(path, limit)?;
+        Ok(Self {
+            file,
+            original,
+            buffered: None,
+        })
+    }
+
+    fn len(&self) -> usize {
+        self.buffered.as_ref().map_or(self.original, Vec::len)
+    }
+
+    fn encode(&mut self, selection: &Selection) -> CodecResult<u8> {
+        if selection.original_only() {
+            return Ok(0);
+        }
+        let bytes = read(&mut self.file, self.original)?;
+        end(&mut self.file)?;
+        let (wire, data) = selection.encode(&bytes)?.unwrap_or((0, bytes));
+        self.buffered = Some(data);
+        Ok(wire)
+    }
+
+    fn write(mut self, out: &mut File, hash: &mut crc32fast::Hasher) -> Result<()> {
+        if let Some(data) = self.buffered {
+            hash.update(&data);
+            out.write_all(&data)?;
+        } else {
+            stream(&mut self.file, out, self.original, hash)?;
+            end(&mut self.file)?;
+        }
+        Ok(())
+    }
+}
+
+fn prepare(
+    kind: u32,
+    codec: Codec,
+    supported: CodecSupport,
+    input: &Path,
+    audio: Option<&Path>,
+    output: Option<&Path>,
+) -> CodecResult<usize> {
     if kind > 3 {
-        return Err(Error::Unsupported);
+        return Err(Error::Unsupported.into());
     }
     if kind != 3 && audio.is_some() {
-        return Err(Error::Invalid);
+        return Err(Error::Invalid.into());
     }
     let target = output
         .map(|path| destination(path).map(|parent| (parent, path)))
         .transpose()?;
-    let (mut f, n) = source(input, MAX)?;
-    let sound = if let Some(p) = audio {
-        let (mut a, m) = source(p, MAX - n)?;
-        let bytes = read(&mut a, m)?;
-        end(&mut a)?;
-        bytes
-    } else {
-        Vec::new()
-    };
-    let mut side = Cow::Borrowed(sound.as_slice());
-    let mut codec = 0;
-    if !sound.is_empty() {
-        let compressed = media::compress(&sound)?;
-        if compressed.len() < sound.len() {
-            side = Cow::Owned(compressed);
-            codec = 3;
-        }
-    }
-    let body = match kind {
-        1 | 2 => {
-            let bytes = read(&mut f, n)?;
-            let packed = if kind == 1 {
-                image::compress(&bytes)?
-            } else {
-                Some((3, media::compress(&bytes)?))
-            };
-            Some(match packed {
-                Some((c, transformed)) if transformed.len() < n => {
-                    codec = c;
-                    transformed
-                }
-                _ => bytes,
-            })
-        }
-        _ => None,
-    };
+    let mut main = Track::open(input, MAX)?;
+    let mut side = audio
+        .map(|p| Track::open(p, MAX - main.original))
+        .transpose()?;
+    let selection = Selection::new(kind, side.is_some(), codec, supported)?;
+    let wire = side.as_mut().unwrap_or(&mut main).encode(&selection)?;
+    let side_len = side.as_ref().map_or(0, Track::len);
     let head = packet::prefix(
         kind,
-        codec,
-        body.as_ref().map_or(n, Vec::len),
-        side.len(),
-        n,
-        sound.len(),
+        wire,
+        main.len(),
+        side_len,
+        main.original,
+        side.as_ref().map_or(0, |s| s.original),
     )?;
-    let size = head.len() + body.as_ref().map_or(n, Vec::len) + side.len();
+    let size = head.len() + main.len() + side_len;
     let Some((parent, output)) = target else {
-        if body.is_some() {
-            end(&mut f)?;
-        }
         return Ok(size);
     };
     let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
     let mut hash = crc32fast::Hasher::new();
     hash.update(&head[..32]);
     tmp.write_all(&head)?;
-    if let Some(b) = body {
-        hash.update(&b);
-        tmp.write_all(&b)?;
-    } else {
-        stream(&mut f, tmp.as_file_mut(), n, &mut hash)?;
+    main.write(tmp.as_file_mut(), &mut hash)?;
+    if let Some(side) = side {
+        side.write(tmp.as_file_mut(), &mut hash)?;
     }
-    end(&mut f)?;
-    hash.update(&side);
-    tmp.write_all(&side)?;
     tmp.seek(SeekFrom::Start(32))?;
     tmp.write_all(&hash.finalize().to_le_bytes())?;
     tmp.flush()?;

@@ -1,6 +1,47 @@
 import dev.trywink.transfer.WinkTransfer
+import dev.trywink.transfer.WinkTransfer.Codec
+import dev.trywink.transfer.WinkTransfer.Media
 import java.io.File
 import java.nio.file.Files
+
+private inline fun <reified T : Throwable> expectFailure(block: () -> Unit) {
+    val failure = runCatching { block() }.exceptionOrNull()
+    check(failure is T) { "Expected ${T::class.java.name}, got $failure" }
+}
+
+private fun codecChecks(root: File) {
+    val original = setOf(Codec.Original)
+    val audio = ByteArray(30_000) { (it % 32).toByte() }
+    val typed = Media.Audio(audio, codec = Codec.Brotli9)
+    val packed = WinkTransfer.compress(typed, receiver = setOf(Codec.Brotli9))
+    check(packed[5].toInt() == 3 && packed.size < audio.size)
+    check(WinkTransfer.decompress(packed).main.contentEquals(audio))
+    check(WinkTransfer.compress(Media.Audio(audio)).contentEquals(packed))
+    check(WinkTransfer.compress(Media.Audio(audio), receiver = original)[5].toInt() == 0)
+    check(WinkTransfer.compress(Media.Audio(audio, Codec.Original))[5].toInt() == 0)
+    expectFailure<WinkTransfer.CodecUnavailable> { WinkTransfer.compress(typed, receiver = original) }
+    expectFailure<WinkTransfer.CodecUnavailable> { WinkTransfer.compress(Media.Raw(audio), receiver = emptySet()) }
+    expectFailure<WinkTransfer.CodecUnavailable> { WinkTransfer.compress(Media.Video(audio, null, Codec.Brotli9)) }
+    expectFailure<WinkTransfer.NoGain> { WinkTransfer.compress(Media.Audio(byteArrayOf(1), Codec.Brotli9)) }
+    val view = java.nio.ByteBuffer.allocateDirect(audio.size + 2)
+    view.put(7).put(audio).put(8).position(1).limit(1 + audio.size)
+    check(WinkTransfer.compress(Media.Audio(view, Codec.Brotli9)).contentEquals(packed))
+    val borrowed = Media.Video(view, view.asReadOnlyBuffer(), Codec.Brotli9)
+    val tracks = WinkTransfer.decompress(WinkTransfer.compress(borrowed))
+    check(tracks.main.contentEquals(audio) && tracks.audio.contentEquals(audio))
+    expectFailure<WinkTransfer.CodecUnavailable> { WinkTransfer.compress(borrowed, receiver = original) }
+    check(view.position() == 1 && view.limit() == audio.size + 1)
+    val input = File(root, "typed.m4a").apply { writeBytes(audio) }
+    val output = File(root, "typed.wnkt")
+    val file = Media.Audio(input, codec = Codec.Brotli9)
+    expectFailure<WinkTransfer.CodecUnavailable> { WinkTransfer.compress(file, output, receiver = original) }
+    check(!output.exists() && input.readBytes().contentEquals(audio))
+    WinkTransfer.compress(file, output, receiver = setOf(Codec.Brotli9, Codec.Original))
+    check(output.readBytes().contentEquals(packed))
+    expectFailure<IllegalArgumentException> { WinkTransfer.compress(file, output) }
+    check(output.readBytes().contentEquals(packed))
+    println("Typed codec JNI checks passed")
+}
 
 fun main() {
     val direct = java.nio.ByteBuffer.allocateDirect(6)
@@ -14,6 +55,7 @@ fun main() {
     check(runCatching { WinkTransfer.compress(0, java.nio.ByteBuffer.allocate(1)) }.isFailure)
     val root = Files.createTempDirectory("wink-kotlin-").toFile()
     try {
+        codecChecks(root)
         val input = File(root, "ñ 😀 source\n.bin").apply { writeBytes(ByteArray(10000) { 42 }) }
         val audio = File(root, "音声.bin").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         for (kind in 0..3) {

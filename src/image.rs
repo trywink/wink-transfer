@@ -1,5 +1,5 @@
 //! Conservative pixel-exact PNG transport. Metadata-bearing PNGs pass through.
-use crate::{Error, Result, MAX};
+use crate::{CodecSupport, Error, Result, MAX};
 use std::io::Cursor;
 fn plain(b: &[u8]) -> bool {
     if !b.starts_with(b"\x89PNG\r\n\x1a\n") {
@@ -40,7 +40,7 @@ fn size(w: u32, h: u32, c: usize) -> Result<usize> {
     }
     Ok(n)
 }
-pub fn compress(input: &[u8]) -> Result<Option<(u8, Vec<u8>)>> {
+pub fn compress(input: &[u8], supported: CodecSupport) -> Result<Option<(u8, Vec<u8>)>> {
     if input.len() > MAX {
         return Err(Error::Limit);
     }
@@ -61,8 +61,12 @@ pub fn compress(input: &[u8]) -> Result<Option<(u8, Vec<u8>)>> {
         _ => return Ok(None),
     };
     let bytes = match depth {
-        png::BitDepth::Eight => 1,
-        png::BitDepth::Sixteen if channels == 4 => 2,
+        png::BitDepth::Eight if supported.contains(CodecSupport::WEBP_LOSSLESS) => 1,
+        png::BitDepth::Sixteen
+            if channels == 4 && supported.contains(CodecSupport::DELTA_BROTLI6) =>
+        {
+            2
+        }
         _ => return Ok(None),
     };
     let n = match size(w, h, channels * bytes) {
@@ -108,11 +112,7 @@ pub fn compress(input: &[u8]) -> Result<Option<(u8, Vec<u8>)>> {
         out.extend_from_slice(&crate::media::compress_level(&transformed, 6)?);
         2
     };
-    Ok(if out.len() < input.len() {
-        Some((codec, out))
-    } else {
-        None
-    })
+    Ok(Some((codec, out)))
 }
 // WPI1 admits only the simple single-frame lossless WebP envelope we emit.
 fn simple_lossless(b: &[u8]) -> Result<()> {
@@ -219,7 +219,7 @@ mod tests {
     }
     #[test]
     fn malformed() {
-        assert!(compress(b"bad").unwrap().is_none());
+        assert!(compress(b"bad", CodecSupport::ALL).unwrap().is_none());
         assert!(decompress(1, b"bad", 3).is_err());
     }
     #[test]
@@ -237,7 +237,7 @@ mod tests {
             e.set_depth(png::BitDepth::Eight);
             e.write_header().unwrap().write_image_data(&p).unwrap();
         }
-        if let Some((c, d)) = compress(&b).unwrap() {
+        if let Some((c, d)) = compress(&b, CodecSupport::ALL).unwrap() {
             let out = decompress(c, &d, b.len()).unwrap();
             let mut r = png::Decoder::new(Cursor::new(out)).read_info().unwrap();
             let mut actual = vec![0; p.len()];

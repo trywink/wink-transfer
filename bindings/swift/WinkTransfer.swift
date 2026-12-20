@@ -1,9 +1,29 @@
 import Foundation
 import CWinkTransfer
 
-public enum WinkError: Error { case abiVersion, native(Int32), invalidBuffer, invalidPath }
+public enum WinkError: Error, Equatable { case abiVersion, native(Int32), invalidBuffer, invalidPath }
+
 public enum WinkTransfer {
-    private static func checkVersion() throws { if wt_version() != 1 { throw WinkError.abiVersion } }
+    public enum CodecError: Error, Equatable {
+        /// The input, profile or receiver excludes the requested codec.
+        case codecUnavailable
+        /// The requested WNKT1 transform did not shrink its payload.
+        case noGain
+    }
+
+    private static func checkVersion() throws {
+        if wt_version() != 1 { throw WinkError.abiVersion }
+    }
+
+    private static func check(_ code: Int32) throws {
+        switch code {
+        case 0: return
+        case 8: throw CodecError.codecUnavailable
+        case 9: throw CodecError.noGain
+        default: throw WinkError.native(code)
+        }
+    }
+
     /// Transfer native ownership before Foundation can invoke the deallocator,
     /// including its immediate invocation when small Data values are inlined.
     private static func take(_ buffer: inout WtBuffer) throws -> Data {
@@ -21,28 +41,42 @@ public enum WinkTransfer {
             wt_free(&owned)
         })
     }
+
     public static func compress(kind: UInt32, input: Data, audio: Data = Data()) throws -> Data {
+        try compress(kind: kind, input: input, audio: audio, codec: WT_CODEC_AUTO, receiver: .all)
+    }
+
+    private static func compress(kind: UInt32, input: Data, audio: Data,
+                                 codec: UInt32, receiver: Receiver) throws -> Data {
         try input.withUnsafeBytes { main in
             try audio.withUnsafeBytes { sound in
-                try compress(kind: kind, borrowed: main, audio: sound)
+                try compress(kind: kind, borrowed: main, audio: sound, codec: codec, receiver: receiver)
             }
         }
     }
+
     /// Input pointers are borrowed synchronously and never retained.
     public static func compress(kind: UInt32, borrowed: UnsafeRawBufferPointer,
                                 audio: UnsafeRawBufferPointer? = nil) throws -> Data {
+        try compress(kind: kind, borrowed: borrowed, audio: audio, codec: WT_CODEC_AUTO, receiver: .all)
+    }
+
+    private static func compress(kind: UInt32, borrowed: UnsafeRawBufferPointer,
+                                 audio: UnsafeRawBufferPointer?, codec: UInt32, receiver: Receiver) throws -> Data {
         try checkVersion()
         var output = WtBuffer(data: nil, len: 0)
         defer { wt_free(&output) }
-        let code = wt_pack(kind, borrowed.bindMemory(to: UInt8.self).baseAddress, borrowed.count,
-                           audio?.bindMemory(to: UInt8.self).baseAddress, audio?.count ?? 0, &output)
-        guard code == 0 else { throw WinkError.native(code) }
+        try check(wt_pack_with_codec(kind, codec, receiver.rawValue,
+                                     borrowed.bindMemory(to: UInt8.self).baseAddress, borrowed.count,
+                                     audio?.bindMemory(to: UInt8.self).baseAddress, audio?.count ?? 0, &output))
         return try take(&output)
     }
+
     public static func decompress(_ packet: Data) throws -> (kind: UInt32, main: Data, audio: Data) {
         try unpack(packet)
     }
-    private static func pathBytes(_ url: URL) throws -> [UInt8] {
+
+    static func pathBytes(_ url: URL) throws -> [UInt8] {
         guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost" else {
             throw WinkError.invalidPath
         }
@@ -50,24 +84,28 @@ public enum WinkTransfer {
         guard path.hasPrefix("/"), !path.utf8.contains(0) else { throw WinkError.invalidPath }
         return Array(path.utf8)
     }
+
     public static func compress(kind: UInt32, input: URL, audio: URL? = nil, output: URL) throws {
+        try compress(kind: kind, input: input, audio: audio, output: output, codec: WT_CODEC_AUTO, receiver: .all)
+    }
+
+    private static func compress(kind: UInt32, input: URL, audio: URL?, output: URL,
+                                 codec: UInt32, receiver: Receiver) throws {
         try checkVersion()
         let source = try pathBytes(input), destination = try pathBytes(output)
-        let sound = try audio.map { try pathBytes($0) }
+        let sound = try audio.map(pathBytes) ?? []
         let code = source.withUnsafeBufferPointer { main in
             destination.withUnsafeBufferPointer { target in
-                if let sound = sound {
-                    return sound.withUnsafeBufferPointer { bytes in
-                        wt_compress_file(kind, main.baseAddress, main.count,
-                                         bytes.baseAddress, bytes.count, target.baseAddress, target.count)
-                    }
+                sound.withUnsafeBufferPointer { bytes in
+                    wt_compress_file_with_codec(kind, codec, receiver.rawValue, main.baseAddress, main.count,
+                                                bytes.isEmpty ? nil : bytes.baseAddress, bytes.count,
+                                                target.baseAddress, target.count)
                 }
-                return wt_compress_file(kind, main.baseAddress, main.count,
-                                        nil, 0, target.baseAddress, target.count)
             }
         }
-        guard code == 0 else { throw WinkError.native(code) }
+        try check(code)
     }
+
     public static func decompress(_ input: URL, to outputDirectory: URL) throws -> UInt32 {
         try checkVersion()
         let source = try pathBytes(input), destination = try pathBytes(outputDirectory)
@@ -77,12 +115,14 @@ public enum WinkTransfer {
                 wt_decompress_file(main.baseAddress, main.count, target.baseAddress, target.count, &kind)
             }
         }
-        guard code == 0 else { throw WinkError.native(code) }
+        try check(code)
         return kind
     }
+
     public static func pack(kind: UInt32, input: Data, audio: Data = Data()) throws -> Data {
         try compress(kind: kind, input: input, audio: audio)
     }
+
     public static func unpack(_ packet: Data) throws -> (kind: UInt32, main: Data, audio: Data) {
         try checkVersion()
         var kind: UInt32 = 0
@@ -91,7 +131,7 @@ public enum WinkTransfer {
         let code = packet.withUnsafeBytes { bytes in
             wt_unpack(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, &kind, &main, &audio)
         }
-        guard code == 0 else { throw WinkError.native(code) }
+        try check(code)
         return (kind, try take(&main), try take(&audio))
     }
 }
@@ -114,39 +154,130 @@ extension WinkTransfer {
         }
     }
 
+    /// WNKT1 transforms the recipient can decode. An empty set allows none.
+    public struct Receiver: OptionSet, Sendable {
+        public let rawValue: UInt32
+        public init(rawValue: UInt32) { self.rawValue = rawValue }
+        public static let original = Self(rawValue: WT_SUPPORT_ORIGINAL)
+        public static let webPLossless = Self(rawValue: WT_SUPPORT_WEBP_LOSSLESS)
+        public static let deltaBrotli6 = Self(rawValue: WT_SUPPORT_DELTA_BROTLI6)
+        public static let brotli9 = Self(rawValue: WT_SUPPORT_BROTLI9)
+        public static let all = Self(rawValue: WT_SUPPORT_ALL)
+    }
+
+    public struct RawCodec: Sendable, Equatable {
+        fileprivate let value: UInt32
+        public static let auto = Self(value: WT_CODEC_AUTO)
+        public static let original = Self(value: WT_CODEC_ORIGINAL)
+    }
+
+    public struct PNGCodec: Sendable, Equatable {
+        fileprivate let value: UInt32
+        public static let auto = Self(value: WT_CODEC_AUTO)
+        public static let original = Self(value: WT_CODEC_ORIGINAL)
+        public static let webPLossless = Self(value: WT_CODEC_WEBP_LOSSLESS)
+        public static let deltaBrotli6 = Self(value: WT_CODEC_DELTA_BROTLI6)
+    }
+
+    public struct AudioCodec: Sendable, Equatable {
+        fileprivate let value: UInt32
+        public static let auto = Self(value: WT_CODEC_AUTO)
+        public static let original = Self(value: WT_CODEC_ORIGINAL)
+        public static let brotli9 = Self(value: WT_CODEC_BROTLI9)
+    }
+
+    /// A one-call WNKT1 compression request. Restoring a packet still returns Media.
+    public struct Selection<Source> {
+        fileprivate let media: Media<Source>
+        fileprivate let codec: UInt32
+
+        public static func raw(_ input: Source, codec: RawCodec) -> Self {
+            Self(media: .raw(input), codec: codec.value)
+        }
+
+        public static func png(_ input: Source, codec: PNGCodec) -> Self {
+            Self(media: .png(input), codec: codec.value)
+        }
+
+        public static func audio(_ input: Source, codec: AudioCodec) -> Self {
+            Self(media: .audio(input), codec: codec.value)
+        }
+
+        /// A video without separate audio is always carried unchanged.
+        public static func video(_ input: Source, codec: RawCodec) -> Self {
+            Self(media: .video(input), codec: codec.value)
+        }
+
+        /// The codec applies only to the separate audio track.
+        public static func video(_ input: Source, audio: Source, codec: AudioCodec) -> Self {
+            Self(media: .video(input, audio: audio), codec: codec.value)
+        }
+    }
+
     /// Exact packet length before sealing, without writing a packet.
     public static func packetSize(for media: Media<URL>) throws -> Int64 {
+        try packetSize(for: media, receiver: .all)
+    }
+
+    public static func packetSize(for media: Media<URL>, receiver: Receiver) throws -> Int64 {
+        try packetSize(for: Selection(media: media, codec: WT_CODEC_AUTO), receiver: receiver)
+    }
+
+    public static func packetSize(for selection: Selection<URL>, receiver: Receiver = .all) throws -> Int64 {
         try checkVersion()
-        let p = media.parts
+        let p = selection.media.parts
         let source = try pathBytes(p.main)
         let sound = try p.audio.map(pathBytes) ?? []
         var length = 0
         let code = source.withUnsafeBufferPointer { main in
             sound.withUnsafeBufferPointer { audio in
-                wt_packet_size(p.kind, main.baseAddress, main.count, audio.baseAddress, audio.count, &length)
+                wt_packet_size_with_codec(p.kind, selection.codec, receiver.rawValue, main.baseAddress, main.count,
+                                          audio.isEmpty ? nil : audio.baseAddress, audio.count, &length)
             }
         }
-        guard code == 0 else { throw WinkError.native(code) }
+        try check(code)
         return Int64(length)
     }
 
     public static func compress(_ media: Media<URL>, to packet: URL) throws {
-        let p = media.parts
-        try compress(kind: p.kind, input: p.main, audio: p.audio, output: packet)
+        try compress(media, to: packet, receiver: .all)
+    }
+
+    public static func compress(_ media: Media<URL>, to packet: URL, receiver: Receiver) throws {
+        try compress(Selection(media: media, codec: WT_CODEC_AUTO), to: packet, receiver: receiver)
+    }
+
+    public static func compress(_ selection: Selection<URL>, to packet: URL, receiver: Receiver = .all) throws {
+        let p = selection.media.parts
+        try compress(kind: p.kind, input: p.main, audio: p.audio, output: packet,
+                     codec: selection.codec, receiver: receiver)
     }
 
     public static func compress(_ media: Media<Data>) throws -> Data {
-        let p = media.parts
-        return try compress(kind: p.kind, input: p.main, audio: p.audio ?? Data())
+        try compress(media, receiver: .all)
     }
-}
-extension WinkTransfer.Media: Sendable where Source: Sendable {}
 
+    public static func compress(_ media: Media<Data>, receiver: Receiver) throws -> Data {
+        try compress(Selection(media: media, codec: WT_CODEC_AUTO), receiver: receiver)
+    }
 
-extension WinkTransfer {
+    public static func compress(_ selection: Selection<Data>, receiver: Receiver = .all) throws -> Data {
+        let p = selection.media.parts
+        return try compress(kind: p.kind, input: p.main, audio: p.audio ?? Data(),
+                            codec: selection.codec, receiver: receiver)
+    }
+
     public static func compress(_ media: Media<UnsafeRawBufferPointer>) throws -> Data {
-        let p = media.parts
-        return try compress(kind: p.kind, borrowed: p.main, audio: p.audio)
+        try compress(media, receiver: .all)
+    }
+
+    public static func compress(_ media: Media<UnsafeRawBufferPointer>, receiver: Receiver) throws -> Data {
+        try compress(Selection(media: media, codec: WT_CODEC_AUTO), receiver: receiver)
+    }
+
+    public static func compress(_ selection: Selection<UnsafeRawBufferPointer>, receiver: Receiver = .all) throws -> Data {
+        let p = selection.media.parts
+        return try compress(kind: p.kind, borrowed: p.main, audio: p.audio, codec: selection.codec, receiver: receiver)
     }
 
     /// Typed alternative to the original tuple API.
@@ -161,3 +292,6 @@ extension WinkTransfer {
         }
     }
 }
+
+extension WinkTransfer.Media: Sendable where Source: Sendable {}
+extension WinkTransfer.Selection: Sendable where Source: Sendable {}

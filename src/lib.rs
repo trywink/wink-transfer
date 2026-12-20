@@ -1,9 +1,13 @@
 //! Portable transfer framing. The caller authenticates the envelope before unpacking.
+mod codec;
+pub use codec::{Codec, CodecError, CodecResult, CodecSupport};
 mod ffi;
 #[cfg(unix)]
 mod files;
 #[cfg(unix)]
-pub use files::{compress_file, decompress_file, packet_size};
+pub use files::{
+    compress_file, compress_file_with_codec, decompress_file, packet_size, packet_size_with_codec,
+};
 mod image;
 mod media;
 mod packet;
@@ -43,34 +47,27 @@ fn validate(kind: u32, input: &[u8], audio: &[u8]) -> Result<()> {
 /// Media inputs are already encoded. Kinds 0/1/2/3 are raw/PNG/M4A/video.
 /// For video, pass the optional M4A separately. No codec runs across the ABI.
 pub fn pack(kind: u32, input: &[u8], audio: &[u8]) -> Result<Vec<u8>> {
+    pack_with_codec(kind, Codec::Auto, CodecSupport::ALL, input, audio)
+        .map_err(CodecError::for_auto)
+}
+
+/// Encode with the receiver's advertised capabilities. Explicit requests never fall back.
+pub fn pack_with_codec(
+    kind: u32,
+    codec: Codec,
+    supported: CodecSupport,
+    input: &[u8],
+    audio: &[u8],
+) -> CodecResult<Vec<u8>> {
     validate(kind, input, audio)?;
-    let wrap = |codec, main: &[u8], side: &[u8]| {
-        packet::encode(kind, codec, main, side, input.len(), audio.len())
+    let selection = codec::Selection::new(kind, !audio.is_empty(), codec, supported)?;
+    let encoded = selection.encode(if kind == 3 { audio } else { input })?;
+    let (wire, main, side) = match &encoded {
+        Some((wire, data)) if kind == 3 => (*wire, input, data.as_slice()),
+        Some((wire, data)) => (*wire, data.as_slice(), audio),
+        None => (0, input, audio),
     };
-    match kind {
-        1 => {
-            if let Some((codec, bytes)) = image::compress(input)? {
-                if bytes.len() < input.len() {
-                    return wrap(codec, &bytes, &[]);
-                }
-            }
-        }
-        2 | 3 => {
-            let voice = if kind == 2 { input } else { audio };
-            if !voice.is_empty() {
-                let bytes = media::compress(voice)?;
-                if bytes.len() < voice.len() {
-                    return if kind == 2 {
-                        wrap(3, &bytes, &[])
-                    } else {
-                        wrap(3, input, &bytes)
-                    };
-                }
-            }
-        }
-        _ => {}
-    }
-    wrap(0, input, audio)
+    packet::encode(kind, wire, main, side, input.len(), audio.len()).map_err(CodecError::Native)
 }
 
 /// Lossless for opaque bytes. A transformed PNG may have a different file encoding.

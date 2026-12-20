@@ -29,3 +29,37 @@ snapshot input. Prefer the ByteBuffer compress overload when bytes already exist
 it requires direct buffers and borrows only position..limit, preserving cursors.
 Do not mutate buffers (including aliases) during the synchronous call. JNI retains
 no pointers after return; arguments keep the buffers alive during the call.
+
+## Choosing a codec
+
+Use the typed constructors with the same `WinkTransfer.compress` functions. Omit
+the codec for automatic selection. An optional set describes the formats the
+receiver accepts. Supply that set from the negotiated capabilities of the peer.
+Omitting the set assumes a receiver with all v1 formats.
+
+```kotlin
+import dev.trywink.transfer.WinkTransfer
+import dev.trywink.transfer.WinkTransfer.Codec
+import dev.trywink.transfer.WinkTransfer.Media
+
+val png = Media.Png(sourceFile, codec = Codec.WebPLossless)
+WinkTransfer.compress(png, packetFile, receiver = setOf(Codec.WebPLossless))
+val tracks = Media.Video(videoBuffer, audioBuffer, codec = Codec.Brotli9)
+val bytes = WinkTransfer.compress(tracks)
+```
+
+| Request | Applies to |
+|---|---|
+| `Codec.Auto` | Select a compatible representation. Original bytes are allowed only if the receiver accepts them. |
+| `Codec.Original` | Wrap the original bytes in a v1 packet. |
+| `Codec.WebPLossless` | Eligible 8-bit PNG pixels. |
+| `Codec.DeltaBrotli6` | Eligible RGBA16 PNG pixels. |
+| `Codec.Brotli9` | Prepared M4A or the separate M4A alongside a prepared MP4. |
+
+An explicit codec never falls back. Catch `WinkTransfer.CodecUnavailable` for a
+mismatched receiver, an unsupported image profile or a missing track.
+`WinkTransfer.NoGain` means the component failed the v1 size rule. Both extend
+`IllegalArgumentException`. A successful transform can still have more total
+bytes after the 36-byte header. Compare the final file sizes when deciding
+whether to send the packet. The Kotlin adapter takes already encoded tracks.
+Use the same build for the JAR, JNI library and Rust core.

@@ -1,5 +1,25 @@
 // wasm32 C ABI. Each result is copied before Rust releases its allocation.
 export const Kind = Object.freeze({ RAW: 0, PNG: 1, AUDIO: 2, VIDEO: 3 });
+export const Codec = Object.freeze({
+  AUTO: 'auto', ORIGINAL: 'original', WEBP_LOSSLESS: 'webpLossless',
+  DELTA_BROTLI6: 'deltaBrotli6', BROTLI9: 'brotli9',
+});
+const selectors = new Map([
+  [Codec.AUTO, 0], [Codec.ORIGINAL, 1], [Codec.WEBP_LOSSLESS, 2],
+  [Codec.DELTA_BROTLI6, 3], [Codec.BROTLI9, 4],
+]);
+const errors = [null, 'invalid', 'limit', 'unsupported', 'buffer', 'internal', 'io',
+  'exists', 'codecUnavailable', 'noGain'];
+export class WinkError extends Error {
+  constructor(code) {
+    super(`Wink error ${code}`);
+    this.name = 'WinkError';
+    this.code = code;
+  }
+}
+function check(status) {
+  if (status) throw new WinkError(errors[status] ?? 'unknown');
+}
 export const MAX_PAYLOAD_BYTES = 67108864;
 // Normalize views before any allocation. Do not trust overridable properties
 // (including length) when freeing memory allocated in WebAssembly.
@@ -38,29 +58,45 @@ export class Wink {
     h.live = false;
     if (h.p) this.e.wt_dealloc(h.p, h.size);
   }
-  compress(kind, input, audio) {
-    if (arguments.length === 1 && kind && typeof kind === 'object') {
-      const media = kind;
-      return this.compress(media.kind, media.input, media.audio);
+  // Resolve user-supplied values before borrowing handles or awaiting OPFS.
+  // Rust decides which codecs apply to this media and receiver.
+  #encoder(kind, codec = Codec.AUTO, receiver) {
+    if (!Number.isInteger(kind) || kind < 0 || kind > 3) throw RangeError('Invalid kind');
+    if (codec === Codec.AUTO && receiver === undefined) return this.e.wt_pack.bind(this.e, kind);
+    const selector = selectors.get(codec);
+    if (selector === undefined) throw TypeError('Invalid codec');
+    let mask = 15;
+    if (receiver !== undefined) {
+      if (!Array.isArray(receiver)) throw TypeError('Expected receiver codec list');
+      mask = 0;
+      for (const name of receiver) {
+        const id = selectors.get(name);
+        if (!id) throw TypeError('Invalid receiver codec');
+        mask |= 1 << (id - 1);
+      }
     }
-    if (typeof input === 'string') return this.compressPath(kind, input, audio);
+    if (!this.e.wt_pack_with_codec) throw new WinkError('unsupported');
+    return this.e.wt_pack_with_codec.bind(this.e, kind, selector, mask);
+  }
+  compress(kind, input, audio) {
+    let codec, receiver;
+    if (arguments.length === 1 && kind && typeof kind === 'object')
+      ({kind, input, audio, codec, receiver} = kind);
+    if (typeof input === 'string') return this.compressPath(kind, input, audio, codec, receiver);
+    const encode = this.#encoder(kind, codec, receiver);
     if (this.#handles.has(input)) {
       const a = this.#handle(input), b = audio === undefined ? {p:0,size:0} : this.#handle(audio);
-      if (!Number.isInteger(kind) || kind < 0 || kind > 3 || a.size + b.size > MAX_PAYLOAD_BYTES) throw RangeError('Invalid payload');
-      const o = this.alloc(8);
-      new Uint8Array(this.e.memory.buffer,o,8).fill(0);
-      try { const code = this.e.wt_pack(kind,a.p,a.size,b.p,b.size,o);
-        if(code) throw Error(`Wink error ${code}`); return this.result(o);
-      } finally { this.e.wt_free(o); this.e.wt_dealloc(o,8); }
+      if (a.size + b.size > MAX_PAYLOAD_BYTES) throw RangeError('Invalid payload');
+      return this.#packed(encode, a.p, a.size, b.p, b.size);
     }
-    return this.pack(kind,input,audio);
+    return this.#packBytes(encode, input, audio);
   }
   decompress(input) {
     if (typeof input === 'string') return this.decompressPath(input);
     return this.unpack(input);
   }
-  async compressPath(kind, input, audio) {
-    if (!Number.isInteger(kind) || kind < 0 || kind > 3) throw RangeError('Invalid kind');
+  async compressPath(kind, input, audio, codec, receiver) {
+    const encode = this.#encoder(kind, codec, receiver);
     if (kind !== Kind.VIDEO && audio !== undefined) throw TypeError('Only video accepts an audio path');
     return this.paths(async (root, held, allocations, created) => {
       const a = await this.openInput(root, input, held);
@@ -71,8 +107,7 @@ export class Wink {
       const out = this.alloc(8); allocations.push([out, 8]);
       new Uint8Array(this.e.memory.buffer, out, 8).fill(0);
       try {
-        const code = this.e.wt_pack(kind, ap, an, bp, bn, out);
-        if (code) throw Error(`Wink error ${code}`);
+        check(encode(ap, an, bp, bn, out));
         return await this.writeResult(root, out, created);
       } finally { this.e.wt_free(out); }
     });
@@ -85,8 +120,7 @@ export class Wink {
       const out = this.alloc(20); allocations.push([out, 20]);
       new Uint8Array(this.e.memory.buffer, out, 20).fill(0);
       try {
-        const code = this.e.wt_unpack(p, n, out, out + 4, out + 12);
-        if (code) throw Error(`Wink error ${code}`);
+        check(this.e.wt_unpack(p, n, out, out + 4, out + 12));
         const kind = new DataView(this.e.memory.buffer).getUint32(out, true);
         const main = await this.writeResult(root, out + 4, created);
         const audio = new DataView(this.e.memory.buffer).getUint32(out + 16, true)
@@ -163,18 +197,36 @@ export class Wink {
   }
   input(value) { const p = this.alloc(value.length); new Uint8Array(this.e.memory.buffer, p, value.length).set(value); return p; }
   result(p) { const v = new DataView(this.e.memory.buffer); return new Uint8Array(this.e.memory.buffer, v.getUint32(p,true), v.getUint32(p+4,true)).slice(); }
-  pack(kind, input, audio = new Uint8Array()) {
-    input=this.bytes(input); audio=this.bytes(audio); if(input.length + audio.length > 67108864) throw RangeError("Payload too large");
-    if (!Number.isInteger(kind) || kind < 0 || kind > 3) throw RangeError('Invalid kind');
-    let a=0,b=0,o=0;
-    try { a=this.input(input); b=this.input(audio); o=this.alloc(8); new Uint8Array(this.e.memory.buffer,o,8).fill(0);
-      const code=this.e.wt_pack(kind,a,input.length,b,audio.length,o); if(code) throw Error(`Wink error ${code}`); return this.result(o);
-    } finally { if(o) { this.e.wt_free(o); this.e.wt_dealloc(o,8); } if(b) this.e.wt_dealloc(b,audio.length); if(a) this.e.wt_dealloc(a,input.length); }
+  pack(kind, input, audio) {
+    return this.#packBytes(this.#encoder(kind), input, audio);
+  }
+  #packBytes(encode, input, audio) {
+    input = this.bytes(input);
+    if (audio !== undefined) audio = this.bytes(audio);
+    const n = audio?.length ?? 0;
+    if (input.length + n > MAX_PAYLOAD_BYTES) throw RangeError('Payload too large');
+    let a = 0, b = 0;
+    try {
+      a = this.input(input);
+      if (n) b = this.input(audio);
+      return this.#packed(encode, a, input.length, b, n);
+    } finally {
+      if (b) this.e.wt_dealloc(b, n);
+      if (a) this.e.wt_dealloc(a, input.length);
+    }
+  }
+  #packed(encode, a, n, b, m) {
+    const out = this.alloc(8);
+    new Uint8Array(this.e.memory.buffer, out, 8).fill(0);
+    try {
+      check(encode(a, n, b, m, out));
+      return this.result(out);
+    } finally { this.e.wt_free(out); this.e.wt_dealloc(out, 8); }
   }
   unpack(packet) {
     packet=this.bytes(packet); if (packet.length > MAX_PAYLOAD_BYTES + 36) throw RangeError("Packet too large"); let p=0,o=0;
     try { p=this.input(packet); o=this.alloc(20); new Uint8Array(this.e.memory.buffer,o,20).fill(0);
-      const code=this.e.wt_unpack(p,packet.length,o,o+4,o+12); if(code) throw Error(`Wink error ${code}`);
+      check(this.e.wt_unpack(p,packet.length,o,o+4,o+12));
       return {kind:new DataView(this.e.memory.buffer).getUint32(o,true), main:this.result(o+4), audio:this.result(o+12)};
     } finally { if(o) { this.e.wt_free(o+4); this.e.wt_free(o+12); this.e.wt_dealloc(o,20); } if(p) this.e.wt_dealloc(p,packet.length); }
   }

@@ -1,6 +1,7 @@
 //! C ABI. Non-null pointers must reference valid, aligned memory for their lengths.
 //! Outputs must be distinct, writable, and must not alias any input. Release an
 //! existing output with wt_free before reusing its slot. Panics require unwind mode.
+use crate::{Codec, CodecError, CodecResult, CodecSupport};
 use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     ptr, slice,
@@ -42,10 +43,12 @@ unsafe fn bytes<'a>(p: *const u8, n: usize) -> crate::Result<&'a [u8]> {
     }
     Ok(slice::from_raw_parts(p, n))
 }
-fn guard(f: impl FnOnce() -> crate::Result<()>) -> i32 {
+fn guard(f: impl FnOnce() -> CodecResult<()>) -> i32 {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(Ok(())) => 0,
-        Ok(Err(e)) => e as i32,
+        Ok(Err(CodecError::Native(error))) => error as i32,
+        Ok(Err(CodecError::CodecUnavailable)) => 8,
+        Ok(Err(CodecError::NoGain)) => 9,
         Err(_) => crate::Error::Internal as i32,
     }
 }
@@ -62,6 +65,28 @@ pub unsafe extern "C" fn wt_pack(
     audio_len: usize,
     out: *mut WtBuffer,
 ) -> i32 {
+    wt_pack_with_codec(
+        kind,
+        Codec::Auto as u32,
+        CodecSupport::ALL.bits(),
+        input,
+        input_len,
+        audio,
+        audio_len,
+        out,
+    )
+}
+#[no_mangle]
+pub unsafe extern "C" fn wt_pack_with_codec(
+    kind: u32,
+    codec: u32,
+    supported: u32,
+    input: *const u8,
+    input_len: usize,
+    audio: *const u8,
+    audio_len: usize,
+    out: *mut WtBuffer,
+) -> i32 {
     if out.is_null() {
         return crate::Error::Invalid as i32;
     }
@@ -72,9 +97,15 @@ pub unsafe extern "C" fn wt_pack(
             .filter(|n| *n <= crate::MAX)
             .is_none()
         {
-            return Err(crate::Error::Limit);
+            return Err(crate::Error::Limit.into());
         }
-        let v = crate::pack(kind, bytes(input, input_len)?, bytes(audio, audio_len)?)?;
+        let v = crate::pack_with_codec(
+            kind,
+            Codec::try_from(codec)?,
+            CodecSupport::try_from(supported)?,
+            bytes(input, input_len)?,
+            bytes(audio, audio_len)?,
+        )?;
         ptr::write(out, owned(v));
         Ok(())
     })
@@ -95,10 +126,10 @@ pub unsafe extern "C" fn wt_unpack(
     ptr::write(audio, WtBuffer::empty());
     guard(|| {
         if len > crate::MAX + 64 {
-            return Err(crate::Error::Limit);
+            return Err(crate::Error::Limit.into());
         }
         if len != 0 && data.is_null() {
-            return Err(crate::Error::Invalid);
+            return Err(crate::Error::Invalid.into());
         }
         let input = if len == 0 {
             &[]
@@ -145,9 +176,41 @@ pub unsafe extern "C" fn wt_compress_file(
     out: *const u8,
     o: usize,
 ) -> i32 {
+    wt_compress_file_with_codec(
+        kind,
+        Codec::Auto as u32,
+        CodecSupport::ALL.bits(),
+        input,
+        n,
+        audio,
+        m,
+        out,
+        o,
+    )
+}
+#[cfg(unix)]
+#[no_mangle]
+pub unsafe extern "C" fn wt_compress_file_with_codec(
+    kind: u32,
+    codec: u32,
+    supported: u32,
+    input: *const u8,
+    n: usize,
+    audio: *const u8,
+    m: usize,
+    out: *const u8,
+    o: usize,
+) -> i32 {
     guard(|| {
         let side = if m == 0 { None } else { Some(path(audio, m)?) };
-        crate::compress_file(kind, path(input, n)?, side, path(out, o)?)
+        crate::compress_file_with_codec(
+            kind,
+            Codec::try_from(codec)?,
+            CodecSupport::try_from(supported)?,
+            path(input, n)?,
+            side,
+            path(out, o)?,
+        )
     })
 }
 #[cfg(unix)]
@@ -160,13 +223,42 @@ pub unsafe extern "C" fn wt_packet_size(
     m: usize,
     size: *mut usize,
 ) -> i32 {
+    wt_packet_size_with_codec(
+        kind,
+        Codec::Auto as u32,
+        CodecSupport::ALL.bits(),
+        input,
+        n,
+        audio,
+        m,
+        size,
+    )
+}
+#[cfg(unix)]
+#[no_mangle]
+pub unsafe extern "C" fn wt_packet_size_with_codec(
+    kind: u32,
+    codec: u32,
+    supported: u32,
+    input: *const u8,
+    n: usize,
+    audio: *const u8,
+    m: usize,
+    size: *mut usize,
+) -> i32 {
     if size.is_null() {
         return crate::Error::Invalid as i32;
     }
     ptr::write(size, 0);
     guard(|| {
         let side = if m == 0 { None } else { Some(path(audio, m)?) };
-        let len = crate::packet_size(kind, path(input, n)?, side)?;
+        let len = crate::packet_size_with_codec(
+            kind,
+            Codec::try_from(codec)?,
+            CodecSupport::try_from(supported)?,
+            path(input, n)?,
+            side,
+        )?;
         ptr::write(size, len);
         Ok(())
     })

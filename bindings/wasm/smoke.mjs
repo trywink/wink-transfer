@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import { loadWink } from './wink.mjs';
+import { Codec, Kind, WinkError, loadWink } from './wink.mjs';
 const wink = await loadWink(await readFile(process.argv[2]));
 const input = Uint8Array.of(1,2,3,4);
 const packet = wink.pack(0,input);
@@ -46,3 +46,42 @@ assert.equal(old.byteLength, 0);
 assert.throws(() => wink.view(first));
 assert.deepEqual(wink.view(second), new Uint8Array(8).fill(11));
 wink.release(second);
+
+const hasCode = code => e => e instanceof WinkError && e.code === code;
+const voice = new Uint8Array(4096).fill(42);
+const audio = {kind: Kind.AUDIO, input: voice};
+const explicit = {...audio, codec: Codec.BROTLI9};
+const original = wink.compress({...audio, codec: Codec.ORIGINAL});
+assert.equal(original[5], 0);
+assert.deepEqual(wink.decompress(original).main, voice);
+assert.deepEqual(wink.compress({...audio, receiver: [Codec.ORIGINAL]}), original);
+const compressed = wink.compress({...explicit, receiver: [Codec.BROTLI9]});
+assert.equal(compressed[5], 3);
+assert.deepEqual(compressed, wink.pack(Kind.AUDIO, voice));
+assert.deepEqual(compressed, wink.compress({...audio, codec: Codec.AUTO, receiver: [Codec.ORIGINAL, Codec.BROTLI9]}));
+assert.throws(() => wink.compress({...explicit, receiver: [Codec.ORIGINAL]}), hasCode('codecUnavailable'));
+assert.throws(() => wink.compress({...audio, receiver: []}), hasCode('codecUnavailable'));
+assert.throws(() => wink.compress({...audio, codec: Codec.WEBP_LOSSLESS}), hasCode('codecUnavailable'));
+assert.throws(() => wink.compress({...explicit, kind: Kind.VIDEO}), hasCode('codecUnavailable'));
+assert.throws(() => wink.compress({...explicit, input}), hasCode('noGain'));
+assert.throws(() => wink.compress({...audio, input, receiver: [Codec.BROTLI9]}), hasCode('noGain'));
+assert.equal(wink.compress({...audio, input})[5], 0);
+for (const codec of [null, 4, 'unknown', '__proto__'])
+  assert.throws(() => wink.compress({...audio, codec}), TypeError);
+for (const receiver of [15, null, Codec.ORIGINAL, [Codec.AUTO], [Codec.BROTLI9, 'unknown']])
+  assert.throws(() => wink.compress({...audio, receiver}), TypeError);
+
+const movie = wink.allocate(input.length), sound = wink.allocate(voice.length);
+try {
+  wink.view(movie).set(input);
+  wink.view(sound).set(voice);
+  const media = {kind: Kind.VIDEO, input: movie, audio: sound, codec: Codec.BROTLI9};
+  assert.throws(() => wink.compress({...media, receiver: []}), hasCode('codecUnavailable'));
+  assert.throws(() => wink.compress({...media, audio: voice}), TypeError);
+  const result = wink.compress(media);
+  assert.deepEqual(result, wink.compress(Kind.VIDEO, input, voice));
+  assert.deepEqual(wink.decompress(result), {kind: Kind.VIDEO, main: input, audio: voice});
+  assert.deepEqual(wink.view(sound), voice);
+} finally { wink.release(sound); wink.release(movie); }
+assert.throws(() => wink.compress({...explicit, input: sound}), TypeError);
+console.log('Typed codec selection, receiver limits, handles and errors passed');

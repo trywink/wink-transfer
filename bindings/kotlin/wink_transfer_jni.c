@@ -21,6 +21,14 @@ static jbyte *snapshot(JNIEnv *e, jbyteArray input, jsize len) {
     return copy;
 }
 static void status(JNIEnv *e, int32_t code) {
+    if (code == 8) {
+        fail(e, "dev/trywink/transfer/WinkTransfer$CodecUnavailable", "Codec unavailable for this input or receiver");
+        return;
+    }
+    if (code == 9) {
+        fail(e, "dev/trywink/transfer/WinkTransfer$NoGain", "Selected codec did not reduce the payload");
+        return;
+    }
     char message[64];
     snprintf(message, sizeof(message), "wink-transfer status %d", (int)code);
     fail(e, "java/lang/IllegalArgumentException", message);
@@ -37,7 +45,7 @@ static jbyteArray array(JNIEnv *e, WtBuffer *b) {
 JNIEXPORT jint JNICALL Java_dev_trywink_transfer_WinkTransfer_version(JNIEnv *e, jobject self) {
     (void)e; (void)self; return (jint)wt_version();
 }
-JNIEXPORT jbyteArray JNICALL Java_dev_trywink_transfer_WinkTransfer_pack(JNIEnv *e, jclass self, jint kind, jbyteArray input, jbyteArray audio) {
+JNIEXPORT jbyteArray JNICALL Java_dev_trywink_transfer_WinkTransfer_encodeArray(JNIEnv *e, jclass self, jint kind, jint codec, jint supported, jbyteArray input, jbyteArray audio) {
     (void)self;
     WtBuffer out = {0}; jbyte *i = NULL, *a = NULL; jbyteArray result = NULL;
     if (!input || !audio) { fail(e,"java/lang/NullPointerException","input and audio are required"); return NULL; }
@@ -46,12 +54,15 @@ JNIEXPORT jbyteArray JNICALL Java_dev_trywink_transfer_WinkTransfer_pack(JNIEnv 
     if ((size_t)il + (size_t)al > 67108864u) { status(e,2); goto done; }
     if (il) { i = snapshot(e,input,il); if (!i) goto done; }
     if (al) { a = snapshot(e,audio,al); if (!a) goto done; }
-    int32_t rc = wt_pack((uint32_t)kind,(uint8_t *)i,(size_t)il,(uint8_t *)a,(size_t)al,&out);
+    int32_t rc = wt_pack_with_codec((uint32_t)kind,(uint32_t)codec,(uint32_t)supported,(uint8_t *)i,(size_t)il,(uint8_t *)a,(size_t)al,&out);
     if (rc) status(e,rc); else result = array(e,&out);
 done:
     free(a);
     free(i);
     wt_free(&out); return result;
+}
+JNIEXPORT jbyteArray JNICALL Java_dev_trywink_transfer_WinkTransfer_pack(JNIEnv *e, jclass self, jint kind, jbyteArray input, jbyteArray audio) {
+    return Java_dev_trywink_transfer_WinkTransfer_encodeArray(e, self, kind, WT_CODEC_AUTO, WT_SUPPORT_ALL, input, audio);
 }
 JNIEXPORT jobject JNICALL Java_dev_trywink_transfer_WinkTransfer_unpack(JNIEnv *e, jclass self, jbyteArray packet) {
     (void)self;
@@ -75,7 +86,7 @@ done:
 }
 
 /* These arrays contain UTF-8 path text only, never media payloads. Rust owns I/O. */
-JNIEXPORT void JNICALL Java_dev_trywink_transfer_WinkTransfer_compressPaths(JNIEnv *e, jclass self, jint kind, jbyteArray input, jbyteArray audio, jbyteArray output) {
+JNIEXPORT void JNICALL Java_dev_trywink_transfer_WinkTransfer_encodePaths(JNIEnv *e, jclass self, jint kind, jint codec, jint supported, jbyteArray input, jbyteArray audio, jbyteArray output) {
     (void)self;
     if (!input || !output) { fail(e,"java/lang/NullPointerException","paths required"); return; }
     jsize il = (*e)->GetArrayLength(e,input), al = audio ? (*e)->GetArrayLength(e,audio) : 0, ol = (*e)->GetArrayLength(e,output);
@@ -83,10 +94,13 @@ JNIEXPORT void JNICALL Java_dev_trywink_transfer_WinkTransfer_compressPaths(JNIE
     if (il && !(i = snapshot(e,input,il))) goto done;
     if (al && !(a = snapshot(e,audio,al))) goto done;
     if (ol && !(o = snapshot(e,output,ol))) goto done;
-    int32_t rc = wt_compress_file((uint32_t)kind,(uint8_t *)i,(size_t)il,(uint8_t *)a,(size_t)al,(uint8_t *)o,(size_t)ol);
+    int32_t rc = wt_compress_file_with_codec((uint32_t)kind,(uint32_t)codec,(uint32_t)supported,(uint8_t *)i,(size_t)il,(uint8_t *)a,(size_t)al,(uint8_t *)o,(size_t)ol);
     if (rc) status(e,rc);
 done:
     free(i); free(a); free(o);
+}
+JNIEXPORT void JNICALL Java_dev_trywink_transfer_WinkTransfer_compressPaths(JNIEnv *e, jclass self, jint kind, jbyteArray input, jbyteArray audio, jbyteArray output) {
+    Java_dev_trywink_transfer_WinkTransfer_encodePaths(e, self, kind, WT_CODEC_AUTO, WT_SUPPORT_ALL, input, audio, output);
 }
 JNIEXPORT jint JNICALL Java_dev_trywink_transfer_WinkTransfer_decompressPaths(JNIEnv *e, jclass self, jbyteArray input, jbyteArray output) {
     (void)self;
@@ -101,7 +115,7 @@ done:
     free(i); free(o); return (jint)kind;
 }
 
-JNIEXPORT jbyteArray JNICALL Java_dev_trywink_transfer_WinkTransfer_compressDirect(JNIEnv *e, jclass self, jint kind, jobject input, jobject audio) {
+JNIEXPORT jbyteArray JNICALL Java_dev_trywink_transfer_WinkTransfer_encodeDirect(JNIEnv *e, jclass self, jint kind, jint codec, jint supported, jobject input, jobject audio) {
     (void)self;
     if (!input) { fail(e,"java/lang/NullPointerException","input required"); return NULL; }
     jlong il = (*e)->GetDirectBufferCapacity(e,input), al = audio ? (*e)->GetDirectBufferCapacity(e,audio) : 0;
@@ -110,8 +124,11 @@ JNIEXPORT jbyteArray JNICALL Java_dev_trywink_transfer_WinkTransfer_compressDire
         fail(e,"java/lang/IllegalArgumentException","Invalid direct buffers"); return NULL;
     }
     WtBuffer out = {0};
-    int32_t rc = wt_pack((uint32_t)kind,i,(size_t)il,a,(size_t)al,&out);
+    int32_t rc = wt_pack_with_codec((uint32_t)kind,(uint32_t)codec,(uint32_t)supported,i,(size_t)il,a,(size_t)al,&out);
     jbyteArray result = NULL;
     if (rc) status(e,rc); else result = array(e,&out);
     wt_free(&out); return result;
+}
+JNIEXPORT jbyteArray JNICALL Java_dev_trywink_transfer_WinkTransfer_compressDirect(JNIEnv *e, jclass self, jint kind, jobject input, jobject audio) {
+    return Java_dev_trywink_transfer_WinkTransfer_encodeDirect(e, self, kind, WT_CODEC_AUTO, WT_SUPPORT_ALL, input, audio);
 }
