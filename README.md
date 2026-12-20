@@ -7,8 +7,7 @@ Create a packet on one platform and restore it on another.</p>
 <p align="center">
   <a href="#swift">Swift</a> ·
   <a href="#kotlin">Kotlin</a> ·
-  <a href="#web">Web</a> ·
-  <a href="LICENSE">MIT</a>
+  <a href="#web">Web</a>
 </p>
 
 ## Swift
