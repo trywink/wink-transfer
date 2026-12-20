@@ -1,5 +1,5 @@
 // Run in a dedicated module worker on a fresh test origin. Post the WASM URL.
-import { Codec, Media, TransferPacket, loadWinkTransfer } from './index.mjs';
+import { WinkErrorCode, MediaKind, Codec, Media, TransferPacket, loadWinkTransfer } from './index.mjs';
 
 async function verify(url) {
   const api = await loadWinkTransfer(url);
@@ -45,7 +45,7 @@ async function verify(url) {
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
     const sha256 = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
     const restored = await api.restore(packet);
-    if (restored.kind !== 'wav') throw Error('Wrong kind');
+    if (restored.kind !== MediaKind.WAV) throw Error('Wrong kind');
     await check(restored.input, length);
     const bad = add(crypto.randomUUID());
     const target = await root.getFileHandle(bad, {create: true});
@@ -56,9 +56,9 @@ async function verify(url) {
       const writer = await target.createWritable();
       await writer.write(corrupt);
       await writer.close();
-      await reject(() => api.restore(TransferPacket.open(bad)), 'invalid');
+      await reject(() => api.restore(TransferPacket.open(bad)), WinkErrorCode.INVALID);
     }
-    await reject(() => api.compress(Media.wav(source), {codec: Codec.BROTLI9}), 'noGain');
+    await reject(() => api.compress(Media.wav(source), {codec: Codec.BROTLI9}), WinkErrorCode.NO_GAIN);
     const audio = await create(4096);
     const resized = await (await root.getFileHandle(source)).createSyncAccessHandle();
     try { resized.truncate(length - 1); } finally { resized.close(); }
@@ -71,7 +71,7 @@ async function verify(url) {
     const movie = await api.compress(Media.video(source, audio), {codec: Codec.BROTLI9, receiver: [Codec.BROTLI9]});
     add(movie.name);
     const tracks = await api.restore(movie);
-    if (tracks.kind !== 'video') throw Error('Wrong track kind');
+    if (tracks.kind !== MediaKind.VIDEO) throw Error('Wrong track kind');
     await check(tracks.input, length - 1);
     await check(tracks.audio, 4096);
     return {sha256, size: data.length};

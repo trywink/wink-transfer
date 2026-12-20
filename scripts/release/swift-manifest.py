@@ -2,7 +2,6 @@
 """Print a root SwiftPM manifest for a versioned GitHub release asset."""
 
 import argparse
-import json
 import re
 import subprocess
 from pathlib import Path
@@ -26,13 +25,8 @@ def main():
         parser.error("invalid SwiftPM checksum")
     url = f"https://github.com/trywink/wink-transfer/releases/download/{args.version}/{asset}"
     binary = f'url: "{url}",\n            checksum: "{checksum}"'
-    excludes = ["Apple/Tests", "Apple/Sources/Files"]
     if args.local:
         binary = f'path: "{asset}"'
-    else:
-        excludes.extend(["Apple/Package.swift", "README.md",
-                         "build-xcframework.sh", "module.modulemap", "smoke.swift"])
-    exclusions = json.dumps(excludes)
     print(f'''// swift-tools-version: 5.9
 import PackageDescription
 
@@ -48,9 +42,7 @@ let package = Package(
         .target(
             name: "WinkTransferBridge",
             dependencies: ["CWinkTransfer"],
-            path: "bindings/swift",
-            exclude: {exclusions},
-            sources: ["WinkTransfer.swift", "Apple/Sources/WinkTransfer/NativeMedia.swift"]
+            path: "bindings/swift/Apple/Sources/WinkTransfer"
         ),
         .target(
             name: "WinkTransfer",
@@ -59,7 +51,7 @@ let package = Package(
         ),
         .testTarget(
             name: "WinkTransferTests",
-            dependencies: ["WinkTransferBridge"],
+            dependencies: ["WinkTransferBridge", "CWinkTransfer"],
             path: "bindings/swift/Apple/Tests/WinkTransferTests"
         ),
         .testTarget(

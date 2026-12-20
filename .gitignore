@@ -9,6 +9,5 @@
 **/.swiftpm/
 /bindings/swift/Apple/Artifacts/
 /bindings/kotlin/build/
-/bindings/swift/Apple/Sources/WinkTransfer/WinkTransfer.swift
 /target-linux/
 /target-web/

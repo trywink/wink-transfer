@@ -2,7 +2,7 @@
 import Foundation
 import XCTest
 import AVFoundation
-import WinkTransferBridge
+@testable import WinkTransferBridge
 
 @available(macOS 13, iOS 16, *)
 final class NativeMediaTests: XCTestCase {
@@ -194,7 +194,7 @@ final class NativeMediaTests: XCTestCase {
                 try await WinkTransfer.compress(native: .audio(source), to: output)
                 XCTFail("Replaced output")
             } catch {
-                XCTAssertEqual(error as? WinkError, .native(7))
+                XCTAssertEqual(error as? WinkError, .outputExists)
             }
             XCTAssertEqual(try Data(contentsOf: output), data)
             let packet = try WinkTransfer.compress(.audio(data))

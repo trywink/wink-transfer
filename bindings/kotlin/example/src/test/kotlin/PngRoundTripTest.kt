@@ -22,7 +22,7 @@ class PngRoundTripTest {
             val packet = WinkTransfer.compress(Media.Png(source), File(directory, "pixel.wnkt"))
             val restored = WinkTransfer.restore(packet, File(directory, "restored"))
 
-            assertIs<Media.Png<File>>(restored)
+            assertIs<Media.Png>(restored)
             val decoded = ImageIO.read(restored.main)
             assertEquals(image.width, decoded.width)
             assertEquals(image.height, decoded.height)

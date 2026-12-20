@@ -53,18 +53,18 @@ final class TransferTests: XCTestCase {
         try Data([1, 2, 3]).write(to: audio)
         for kind: UInt32 in [0, 2, 3] {
             let packet = root.appendingPathComponent("packet-\(kind)"), output = root.appendingPathComponent("out-\(kind)")
-            try WinkTransfer.compress(kind: kind, input: input, audio: kind == 3 ? audio : nil, output: packet)
             let media: WinkTransfer.Media<URL> = kind == 3 ? .video(input, audio: audio) : kind == 2 ? .audio(input) : .raw(input)
+            try WinkTransfer.compress(media, to: packet)
             let measured = try WinkTransfer.packetSize(for: media)
             XCTAssertEqual(measured, Int64(try Data(contentsOf: packet).count))
-            XCTAssertEqual(try WinkTransfer.decompress(packet, to: output), kind)
+            XCTAssertEqual(try WinkTransfer.restoreFile(packet, to: output).parts.kind, kind)
             XCTAssertEqual(try Data(contentsOf: output.appendingPathComponent("main")), payload)
             if kind == 3 { XCTAssertEqual(try Data(contentsOf: output.appendingPathComponent("audio")), Data([1, 2, 3])) }
-            XCTAssertThrowsError(try WinkTransfer.compress(kind: kind, input: input, output: packet))
-            XCTAssertThrowsError(try WinkTransfer.decompress(packet, to: output))
+            XCTAssertThrowsError(try WinkTransfer.compress(media, to: packet))
+            XCTAssertThrowsError(try WinkTransfer.restoreFile(packet, to: output))
         }
-        XCTAssertThrowsError(try WinkTransfer.compress(kind: 0, input: URL(string: "https://example.com/a")!, output: root.appendingPathComponent("bad")))
-        XCTAssertThrowsError(try WinkTransfer.decompress(input, to: root.appendingPathComponent("corrupt")))
+        XCTAssertThrowsError(try WinkTransfer.compress(.raw(URL(string: "https://example.com/a")!), to: root.appendingPathComponent("bad")))
+        XCTAssertThrowsError(try WinkTransfer.restoreFile(input, to: root.appendingPathComponent("corrupt")))
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("corrupt").path))
     }
 }

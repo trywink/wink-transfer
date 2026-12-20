@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import WinkTransferBridge
+@testable import WinkTransferBridge
 
 final class SelectionTests: XCTestCase {
     // Plain 128 x 32 RGB8 and RGBA16 PNGs containing only IHDR, IDAT and IEND.
@@ -9,16 +9,14 @@ final class SelectionTests: XCTestCase {
     private let rgba = Data(base64Encoded:
         "iVBORw0KGgoAAAANSUhEUgAAAIAAAAAgEAYAAACKsqxmAAAAh0lEQVR4nO3UMQHAIADAMCzMAhawMAuzgH8HIGNHc+Xt1fHM9X77HJI9x98BJA2ApAGQNACSBkDSAEgaAEkDIGkAJA2ApAGQNACSBkDSAEgaAEkDIGkAJA2ApAGQbQ2ADGsAZFgDIMMaABnWAMiwBkCGNQAyrAGQYQ2ADGsAZFgDIMMaABn2AgV9MytPe9FBAAAAAElFTkSuQmCC")!
 
-    func testOriginalErrorsRemainExhaustive() {
-        func code(_ error: WinkError) -> Int32 {
-            switch error {
-            case .abiVersion: return -1
-            case .native(let status): return status
-            case .invalidBuffer: return -2
-            case .invalidPath: return -3
+    func testNativeErrorsAreNamed() {
+        let errors: [WinkError] = [.invalidInput, .limitExceeded, .unsupported, .invalidBuffer,
+                                   .internalFailure, .io, .outputExists]
+        for (index, error) in errors.enumerated() {
+            XCTAssertThrowsError(try WinkTransfer.check(Int32(index + 1))) {
+                XCTAssertEqual($0 as? WinkError, error)
             }
         }
-        XCTAssertEqual(code(.native(7)), 7)
     }
 
     func testPNGSelectionAndReceiver() throws {
@@ -106,7 +104,7 @@ final class SelectionTests: XCTestCase {
             XCTAssertEqual(Int64(data.count), size)
             XCTAssertEqual(data[5], wire)
             XCTAssertThrowsError(try WinkTransfer.compress(item, to: packet, receiver: receiver)) {
-                XCTAssertEqual($0 as? WinkError, .native(7))
+                XCTAssertEqual($0 as? WinkError, .outputExists)
             }
             XCTAssertEqual(try Data(contentsOf: packet), data)
         }

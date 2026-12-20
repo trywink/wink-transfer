@@ -165,8 +165,7 @@ export class Wink {
     }
   }
   async openInput(root, name, held) {
-    if (typeof name !== 'string' || !name || /[\uD800-\uDFFF]/u.test(name) || name === '.' || name === '..' || /[\\/\0]/.test(name))
-      throw TypeError('Expected OPFS root leaf name');
+    leaf(name);
     const file = await root.getFileHandle(name);
     const h = await file.createSyncAccessHandle();
     held.push(h);
@@ -376,4 +375,94 @@ async function restoreStream(root, created, source, decode) {
   const main = await withOutput(root, created, output => track(mainSize, blockKind(kind), output));
   const audio = audioSize ? await withOutput(root, created, output => track(audioSize, Kind.AUDIO, output)) : undefined;
   return {kind, main, audio};
+}
+
+// File-only adapter for the package entry point.
+export const MediaKind = Object.freeze({
+  RAW: 'raw', PNG: 'png', JPEG: 'jpeg', HEIC: 'heic', WEBP: 'webp',
+  WAV: 'wav', MOV: 'mov', AUDIO: 'audio', VIDEO: 'video',
+});
+
+export function leaf(name) {
+  if (typeof name !== 'string' || !name || name === '.' || name === '..' ||
+      /[\\/\0\uD800-\uDFFF]/u.test(name)) throw TypeError('Expected an OPFS root filename');
+  return name;
+}
+
+const kinds = new Map(Object.entries(MediaKind).map(([key, kind]) => [kind, Kind[key]]));
+
+async function prepareJpeg(file, kind, quality) {
+  if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function')
+    throw Error('This browser lacks worker image decoding or OffscreenCanvas');
+  const source = file.slice(0, file.size, 'image/' + kind);
+  const image = await createImageBitmap(source).catch(cause => {
+    throw Error(`Cannot decode ${kind}. Check the image and browser format support.`, {cause});
+  });
+  try {
+    const {width, height} = image;
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    if (!ctx || !canvas.convertToBlob) throw Error('Worker canvas encoding is unavailable');
+    ctx.drawImage(image, 0, 0);
+    for (let y = 0; y < height; y += 64) {
+      const row = ctx.getImageData(0, y, width, Math.min(64, height - y)).data;
+      for (let i = 3; i < row.length; i += 4)
+        if (row[i] !== 255) throw Error('JPEG conversion requires an opaque image');
+    }
+    const jpeg = await canvas.convertToBlob({type: 'image/jpeg', quality});
+    if (jpeg.type !== 'image/jpeg') throw Error('This browser cannot encode JPEG');
+    return jpeg;
+  } finally { image.close(); }
+}
+
+export async function openFiles(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error(`Could not load Wink Transfer (HTTP ${response.status})`);
+  const core = await loadWink(response);
+  return Object.freeze({
+    async compress({kind, input, audio, codec, receiver}, options = {}) {
+      if (!options || typeof options !== 'object' || Array.isArray(options) || ArrayBuffer.isView(options)
+          || options instanceof ArrayBuffer || Object.keys(options).some(key => key !== 'codec' && key !== 'receiver'))
+        throw TypeError('Expected codec and receiver options');
+      const {codec: selection = codec, receiver: capabilities = receiver} = options;
+      if (!kinds.has(kind)) throw TypeError('Invalid media kind');
+      const name = await core.compress({
+        kind: kinds.get(kind), input: leaf(input), audio: audio === undefined ? undefined : leaf(audio),
+        codec: selection, receiver: capabilities,
+      });
+      return name;
+    },
+    async compressAsJpeg({kind, input, audio}, {quality} = {}) {
+      if (![MediaKind.JPEG, MediaKind.HEIC, MediaKind.WEBP].includes(kind) || audio !== undefined)
+        throw TypeError('Expected JPEG, HEIC or WebP input');
+      if (!Number.isFinite(quality) || quality < 0 || quality > 1)
+        throw RangeError('JPEG quality must be a number from 0 to 1');
+      const name = leaf(input);
+      const root = await navigator.storage.getDirectory();
+      const source = await (await root.getFileHandle(name)).getFile();
+      const jpeg = await prepareJpeg(source, kind, quality);
+      const temp = crypto.randomUUID() + '.jpg';
+      const target = await root.getFileHandle(temp, {create: true});
+      try {
+        const writer = await target.createWritable();
+        await jpeg.stream().pipeTo(writer);
+        return await core.compress({kind: Kind.JPEG, input: temp});
+      } finally { await root.removeEntry(temp); }
+    },
+    async restore(name, Media) {
+      const {kind, main, audio} = await core.decompress(leaf(name));
+      switch (kind) {
+        case Kind.RAW: return Media.raw(main);
+        case Kind.PNG: return Media.png(main);
+        case Kind.JPEG: return Media.jpeg(main);
+        case Kind.HEIC: return Media.heic(main);
+        case Kind.WEBP: return Media.webp(main);
+        case Kind.WAV: return Media.wav(main);
+        case Kind.MOV: return Media.mov(main);
+        case Kind.AUDIO: return Media.audio(main);
+        case Kind.VIDEO: return Media.video(main, audio);
+        default: throw TypeError('Unknown media kind');
+      }
+    },
+  });
 }

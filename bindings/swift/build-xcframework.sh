@@ -3,8 +3,7 @@ set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
 export CARGO_TARGET_DIR="$ROOT/target-apple"
-mkdir -p "$HERE/Apple/Artifacts" "$HERE/Apple/Sources/WinkTransfer"
-cp -f "$HERE/WinkTransfer.swift" "$HERE/Apple/Sources/WinkTransfer/WinkTransfer.swift"
+mkdir -p "$HERE/Apple/Artifacts"
 work=$(mktemp -d "$HERE/Apple/Artifacts/.build-XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/headers"

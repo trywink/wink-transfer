@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import { Codec, Kind, WinkError, loadWink } from './wink.mjs';
+import { Codec, Kind, WinkError, loadWink } from './internal/wink.mjs';
 const wink = await loadWink(await readFile(process.argv[2]));
 const input = Uint8Array.of(1,2,3,4);
 const packet = wink.pack(0,input);

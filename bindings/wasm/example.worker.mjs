@@ -1,4 +1,4 @@
-import { loadWinkTransfer, Media } from './index.mjs';
+import { MediaKind, loadWinkTransfer, Media } from './index.mjs';
 
 async function testPngRoundTrip() {
   const transfer = await loadWinkTransfer(new URL('./wink_transfer.wasm', import.meta.url));
@@ -27,7 +27,7 @@ async function testPngRoundTrip() {
     files.push(packet.name);
     const restored = await transfer.restore(packet);
     files.push(restored.input);
-    if (restored.kind !== 'png') throw Error('Expected a PNG');
+    if (restored.kind !== MediaKind.PNG) throw Error('Expected a PNG');
 
     const read = async path => (await root.getFileHandle(path)).getFile();
     const packetSize = (await read(packet.name)).size;

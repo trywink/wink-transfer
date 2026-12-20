@@ -32,7 +32,7 @@ writeFileSync('package.json', JSON.stringify({
     '.': {types: './index.d.mts', import: './index.mjs'},
     './wink_transfer.wasm': './wink_transfer.wasm',
   },
-  files: ['index.mjs', 'index.d.mts', 'wink.mjs', 'wink.d.mts', 'wink_transfer.wasm', 'THIRD_PARTY_NOTICES.md'],
+  files: ['index.mjs', 'index.d.mts', 'internal/wink.mjs', 'wink_transfer.wasm', 'THIRD_PARTY_NOTICES.md'],
 }, null, 2) + '\n');
 JS
 
@@ -47,8 +47,9 @@ cd "$root"
 cargo build --locked --release --target wasm32-unknown-unknown -j 2
 wasm="$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/wink_transfer.wasm"
 node bindings/wasm/smoke.mjs "$wasm"
-cp "$wasm" LICENSE bindings/wasm/index.mjs bindings/wasm/index.d.mts \
-    bindings/wasm/wink.mjs bindings/wasm/wink.d.mts "$stage/"
+mkdir -p "$stage/internal"
+cp "$wasm" LICENSE bindings/wasm/index.mjs bindings/wasm/index.d.mts "$stage/"
+cp bindings/wasm/internal/wink.mjs "$stage/internal/"
 if [ -f THIRD_PARTY_NOTICES.md ]; then
     cp THIRD_PARTY_NOTICES.md "$stage/"
 fi

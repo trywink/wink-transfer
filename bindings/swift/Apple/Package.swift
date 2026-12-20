@@ -9,7 +9,7 @@ let package = Package(
         .binaryTarget(name: "CWinkTransfer", path: "Artifacts/CWinkTransfer.xcframework"),
         .target(name: "WinkTransferBridge", dependencies: ["CWinkTransfer"], path: "Sources/WinkTransfer"),
         .target(name: "WinkTransfer", dependencies: ["WinkTransferBridge"], path: "Sources/Files"),
-        .testTarget(name: "WinkTransferTests", dependencies: ["WinkTransferBridge"]),
+        .testTarget(name: "WinkTransferTests", dependencies: ["WinkTransferBridge", "CWinkTransfer"]),
         .testTarget(name: "FileTests", dependencies: ["WinkTransfer"], resources: [.copy("Stripes.png")])
     ]
 )

@@ -27,7 +27,9 @@ rustup target add wasm32-unknown-unknown
 cargo build --locked --release --target wasm32-unknown-unknown
 demo=$(mktemp -d)
 cp bindings/wasm/example.html bindings/wasm/example.worker.mjs "$demo/"
-cp bindings/wasm/index.mjs bindings/wasm/wink.mjs "$demo/"
+cp bindings/wasm/index.mjs "$demo/"
+mkdir -p "$demo/internal"
+cp bindings/wasm/internal/wink.mjs "$demo/internal/"
 cp target/wasm32-unknown-unknown/release/wink_transfer.wasm "$demo/"
 python3 -m http.server 8080 --bind 127.0.0.1 --directory "$demo"
 ```
@@ -45,23 +47,25 @@ From the repository root, build the WebAssembly module and copy the runtime and 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo build --locked --release --target wasm32-unknown-unknown
-mkdir -p public/wink
-cp bindings/wasm/index.{mjs,d.mts} bindings/wasm/wink.{mjs,d.mts} public/wink/
+mkdir -p public/wink/internal
+cp bindings/wasm/index.mjs bindings/wasm/index.d.mts public/wink/
+cp bindings/wasm/internal/wink.mjs public/wink/internal/
 cp target/wasm32-unknown-unknown/release/wink_transfer.wasm public/wink/
 ```
 
-These copy commands use Bash or Zsh. Serve the modules as JavaScript and the binary as `application/wasm`. Import only `index.mjs` from your app. Keep the low-level adapter beside it.
+Serve the modules as JavaScript and the binary as `application/wasm`. Import only `index.mjs` from your app. Keep the `internal/` subdirectory intact.
 
 ## Compress and restore
 
 Place this worker beside `index.mjs`. The app supplies an existing OPFS file named `capture.png`.
 
 ```js
-import { loadWinkTransfer, Media } from './index.mjs';
+import { loadWinkTransfer, Media, MediaKind } from './index.mjs';
 
 const transfer = await loadWinkTransfer(new URL('./wink_transfer.wasm', import.meta.url));
 const packet = await transfer.compress(Media.png('capture.png'));
 const restored = await transfer.restore(packet);
+if (restored.kind !== MediaKind.PNG) throw Error('Expected PNG');
 self.postMessage({ packet: packet.name, image: restored.input });
 ```
 
@@ -73,7 +77,7 @@ Use `TransferPacket.open('received.wnkt')` to reference a packet saved by anothe
 | PNG | `Media.png('capture.png')` |
 | JPEG | `Media.jpeg('sample.jpeg')` |
 | HEIC | `Media.heic('sample.heic')` |
-| WEBP | `Media.webp('sample.webp')` |
+| WebP | `Media.webp('sample.webp')` |
 | WAV | `Media.wav('sample.wav')` |
 | MOV | `Media.mov('sample.mov')` |
 | AAC in M4A | `Media.audio('voice.m4a')` |
@@ -88,7 +92,7 @@ const packet = await transfer.compress(Media.png('capture.png'), {
 });
 ```
 
-JPEG, HEIC, WebP, WAV and MOV preserve the entire file byte for byte. They support `AUTO`, `ORIGINAL` and `BROTLI9`. The WebP file factory differs from the `WEBP_LOSSLESS` transform for PNG. Explicit compression can fail with `noGain` when it saves no space. See [codec selection](../../docs/CODECS.md) for details.
+JPEG, HEIC, WebP, WAV and MOV preserve the entire file byte for byte. They support `AUTO`, `ORIGINAL` and `BROTLI9`. The WebP file factory differs from the `WEBP_LOSSLESS` transform for PNG. Explicit compression can fail with `WinkErrorCode.NO_GAIN` when it saves no space. See [codec selection](../../docs/CODECS.md) for details.
 
 The caller owns all files. Remove generated files using `root.removeEntry(name)` after the last consumer finishes. Track `packet.name`, `restored.input` and any `restored.audio`. Obtain `root` with `await navigator.storage.getDirectory()`.
 

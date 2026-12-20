@@ -1,5 +1,5 @@
 // Compile with tsc --strict --noEmit --module nodenext --lib es2022,dom
-import { Codec, Kind, WinkError, type Media, type OwnedBytes, type ReceiverCodec, type Wink } from './wink.mjs';
+import { Codec, Kind, WinkError, type Media, type OwnedBytes, type ReceiverCodec, type Wink } from './internal/wink.mjs';
 export function webTransport(api: Wink, socket: WebSocket, video: Uint8Array, voice: Uint8Array) {
   const packet = api.compress({kind: Kind.VIDEO, input: video, audio: voice});
   const decoded = api.decompress(packet);

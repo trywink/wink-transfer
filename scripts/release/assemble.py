@@ -48,8 +48,11 @@ def assemble(dist, version):
     check(not difference, f"Missing or unexpected release assets: {sorted(difference)}")
     verify_zip(dist / XC, [f"CWinkTransfer.xcframework/{p}/libwink_transfer.a"
                            for p in ("ios-arm64", "ios-arm64-simulator", "macos-arm64")])
-    verify_zip(dist / SWIFT, ["Package.swift", XC, "bindings/swift/WinkTransfer.swift"])
+    sources = sorted(Path("bindings/swift/Apple/Sources").rglob("*.swift"))
+    verify_zip(dist / SWIFT, ["Package.swift", XC, *(str(path) for path in sources)])
     with zipfile.ZipFile(dist / SWIFT) as package:
+        for source in sources:
+            check(package.read(str(source)) == source.read_bytes(), f"Stale Swift source: {source}")
         check(package.read(XC) == (dist / XC).read_bytes(), "Local and remote XCFrameworks differ")
     verify_zip(dist / android, ["classes.jar", "AndroidManifest.xml",
                                 "jni/arm64-v8a/libwink_transfer_jni.so"])
@@ -60,7 +63,7 @@ def assemble(dist, version):
     with tarfile.open(dist / web, "r:gz") as tgz:
         info = json.load(tgz.extractfile("package/package.json"))
         check(info["version"] == version and info["name"] == "@trywink/transfer", "Wrong web package")
-        for name in ("index.mjs", "index.d.mts", "wink.mjs", "wink.d.mts", "wink_transfer.wasm"):
+        for name in ("index.mjs", "index.d.mts", "internal/wink.mjs", "wink_transfer.wasm"):
             check(tgz.getmember("package/" + name).size > 0, f"Empty {name}")
         for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
             check(tgz.extractfile("package/" + name).read() == Path(name).read_bytes(), name)

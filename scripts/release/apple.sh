@@ -38,11 +38,9 @@ archive=CWinkTransfer.xcframework.zip
 unzip -tq "$stage/$archive"
 # Package the same tracked Swift sources as the remote manifest.
 package="$stage/package"
-mkdir -p "$package/bindings/swift/Apple/Sources/WinkTransfer"
+mkdir -p "$package/bindings/swift/Apple"
 cp "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$stage/$archive" "$package/"
-cp "$swift_dir/WinkTransfer.swift" "$package/bindings/swift/"
-cp "$swift_dir/Apple/Sources/WinkTransfer/NativeMedia.swift" "$package/bindings/swift/Apple/Sources/WinkTransfer/"
-cp -R "$swift_dir/Apple/Sources/Files" "$package/bindings/swift/Apple/Sources/"
+cp -R "$swift_dir/Apple/Sources" "$package/bindings/swift/Apple/"
 cp -R "$swift_dir/Apple/Tests" "$package/bindings/swift/Apple/"
 python3 "$root/scripts/release/swift-manifest.py" --local 0.0.0 "$stage/$archive" > "$package/Package.swift"
 

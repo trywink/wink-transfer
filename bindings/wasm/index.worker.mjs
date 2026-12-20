@@ -1,4 +1,4 @@
-import { Codec, Media, TransferPacket, loadWinkTransfer } from './index.mjs';
+import { MediaKind, Codec, Media, TransferPacket, loadWinkTransfer } from './index.mjs';
 
 async function verify(url) {
   const api = await loadWinkTransfer(url);
@@ -51,7 +51,7 @@ async function verify(url) {
     const file = await (await root.getFileHandle(remember(jpeg.input))).getFile();
     const signature = new Uint8Array(await file.slice(0, 2).arrayBuffer());
     const image = await createImageBitmap(file);
-    if (jpeg.kind !== 'jpeg' || signature[0] !== 255 || signature[1] !== 216 ||
+    if (jpeg.kind !== MediaKind.JPEG || signature[0] !== 255 || signature[1] !== 216 ||
         image.width !== 48 || image.height !== 32) throw Error('Invalid JPEG derivative');
     image.close();
     const original = await api.compress(Media.webp(picture));
@@ -60,7 +60,7 @@ async function verify(url) {
     const preserved = await (await root.getFileHandle(remember(exact.input))).getFile();
     const expected = new Uint8Array(await webp.arrayBuffer());
     const actual = new Uint8Array(await preserved.arrayBuffer());
-    if (exact.kind !== 'webp' || expected.length !== actual.length ||
+    if (exact.kind !== MediaKind.WEBP || expected.length !== actual.length ||
         !expected.every((byte, i) => byte === actual[i])) throw Error('Automatic encoding changed WebP');
     ctx.clearRect(0, 0, 8, 8);
     await (await canvas.convertToBlob({type: 'image/webp'})).stream().pipeTo(await handle.createWritable());

@@ -1,4 +1,1 @@
--keep class dev.trywink.transfer.WinkTransfer { *; }
--keep class dev.trywink.transfer.WinkTransfer$Packet { *; }
--keep class dev.trywink.transfer.WinkTransfer$CodecUnavailable { public <init>(java.lang.String); }
--keep class dev.trywink.transfer.WinkTransfer$NoGain { public <init>(java.lang.String); }
+-keep class dev.trywink.transfer.NativeFiles { *; }

@@ -44,7 +44,7 @@ import dev.trywink.transfer.WinkTransfer.Media
 import dev.trywink.transfer.WinkTransfer.TransferPacket
 import java.io.File
 
-fun roundTrip(source: File, output: File, directory: File): Media<File> {
+fun roundTrip(source: File, output: File, directory: File): Media {
     val packet: TransferPacket = WinkTransfer.compress(Media.Png(source), output)
     return WinkTransfer.restore(packet, directory)
 }
@@ -66,7 +66,9 @@ val packet = WinkTransfer.compress(Media.Png(source), output, codec = Codec.WebP
 | `Media.Audio`, `Media.Video` | `Codec.Brotli9` on M4A audio only. Video requires a separate audio track for this codec. |
 | `Media.Jpeg`, `Media.Heic`, `Media.Webp`, `Media.Wav`, `Media.Mov` | `Codec.Brotli9` on the entire file. Restoration preserves the exact file bytes. |
 
-An incompatible codec or receiver raises `WinkTransfer.CodecUnavailable`. A requested transform that fails the size rule raises `WinkTransfer.NoGain`. Compare the complete packet size with the source before deciding what to send.
+To limit selection to formats understood by a receiver, pass `receiver = setOf(WinkTransfer.ReceiverCodec.Original, WinkTransfer.ReceiverCodec.Brotli9)`.
+
+An incompatible codec or receiver raises `WinkTransfer.CodecUnavailable`. A requested transform that fails the size rule raises `WinkTransfer.NoGain`. Other native errors raise `WinkTransfer.TransferFailed`. Check its typed `reason`, such as `WinkTransfer.Failure.OutputExists`. Compare the complete packet size with the source before deciding what to send.
 
 ## Optional lossy conversion on desktop
 

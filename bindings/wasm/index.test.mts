@@ -1,4 +1,4 @@
-import { Codec, Media, TransferPacket, loadWinkTransfer } from './index.mjs';
+import { MediaKind, Codec, Media, TransferPacket, loadWinkTransfer } from './index.mjs';
 const api = await loadWinkTransfer('./wink_transfer.wasm');
 const packet = await api.compress(Media.png('capture.png'));
 const restored: Media = await api.restore(packet);
@@ -42,3 +42,16 @@ await api.compressAsJpeg(Media.webp('a.webp'));
 await api.compressAsJpeg(Media.mov('v.mov'), {quality: 0.8});
 // @ts-expect-error a lossy quality setting does not belong to automatic selection
 await api.compress(Media.jpeg('a.jpg'), {quality: 0.7});
+if (restored.kind === MediaKind.PNG) await api.compress(restored, {codec: Codec.WEBP_LOSSLESS});
+// @ts-expect-error use the named media kind
+await api.compress({kind: 'png', input: 'a.png'});
+// @ts-expect-error numeric kinds stay in the native bridge
+await api.compress({kind: 1, input: 'a.png'});
+// @ts-expect-error codec names must come from Codec
+await api.compress(Media.png('a.png'), {codec: 'original'});
+// @ts-expect-error codec IDs stay in the native bridge
+await api.compress(Media.jpeg('a.jpg'), {codec: 4});
+// @ts-expect-error capabilities use named codecs
+await api.compress(Media.wav('a.wav'), {receiver: 15});
+// @ts-expect-error AUTO is a strategy, not a receiver capability
+await api.compress(Media.wav('a.wav'), {receiver: [Codec.AUTO]});

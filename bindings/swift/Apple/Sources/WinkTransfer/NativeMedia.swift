@@ -6,22 +6,22 @@ import Darwin
 @available(macOS 13, iOS 16, *)
 extension WinkTransfer {
     /// Playback capabilities, independent of the WNKT packet transforms.
-    public struct NativeReceiver: OptionSet, Sendable {
-        public let rawValue: UInt8
-        public init(rawValue: UInt8) { self.rawValue = rawValue }
-        public static let hevc = Self(rawValue: 1)
-        public static let aac = Self(rawValue: 2)
-        public static let all: Self = [.hevc, .aac]
+    package enum NativeReceiver: Sendable {
+        case hevc, aac, all
+
+        func contains(_ codec: NativeReceiver) -> Bool {
+            self == .all || self == codec
+        }
     }
 
-    public enum NativeVideoCodec: Sendable {
+    package enum NativeVideoCodec: Sendable {
         /// Select the standard 900 kbit/s HEVC profile.
         case auto, hevc900
         /// Experimental 900 kbit/s HEVC with a five-second maximum keyframe interval.
         case hevc900GOP5
     }
 
-    public enum NativeAudioCodec: Sendable {
+    package enum NativeAudioCodec: Sendable {
         /// Select the standard 16 kbit/s mono AAC profile.
         case auto, aac16
         /// Mono AAC at 32 kbit/s and 24 kHz.
@@ -31,7 +31,7 @@ extension WinkTransfer {
         fileprivate var bitRate: Int { self == .aac32 ? 32_000 : 16_000 }
     }
 
-    public enum NativeMedia: Sendable {
+    package enum NativeMedia: Sendable {
         /// One video track and at most one audio track. Silent input stays silent.
         case video(URL, codec: NativeVideoCodec = .auto, audio: NativeAudioCodec = .auto)
         /// One audio track without video.
@@ -45,7 +45,7 @@ extension WinkTransfer {
 
     /// Transcode a local recording to a new MP4 or M4A. This lossy operation
     /// leaves the source intact. The caller decides whether to use the result.
-    public static func compress(native media: NativeMedia, to output: URL,
+    package static func compress(native media: NativeMedia, to output: URL,
                                 receiver: NativeReceiver = .all) async throws {
         try Task.checkCancellation()
         let input: URL
@@ -70,7 +70,7 @@ extension WinkTransfer {
             let attributes = try fm.attributesOfItem(atPath: input.path)
             guard attributes[.type] as? FileAttributeType == .typeRegular,
                   (attributes[.size] as? NSNumber)?.int64Value ?? 0 > 0 else { throw PreparationError.invalidInput }
-            guard !fm.fileExists(atPath: output.path) else { throw WinkError.native(7) }
+            guard !fm.fileExists(atPath: output.path) else { throw WinkError.outputExists }
             let asset = AVURLAsset(url: input, options: [
                 AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue,
                 AVURLAssetPreferPreciseDurationAndTimingKey: true
@@ -130,7 +130,7 @@ extension WinkTransfer {
             try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: staged.path)
             try Task.checkCancellation()
             guard renamex_np(staged.path, output.path, UInt32(RENAME_EXCL)) == 0 else {
-                if errno == EEXIST { throw WinkError.native(7) }
+                if errno == EEXIST { throw WinkError.outputExists }
                 throw PreparationError.outputIO
             }
         } catch {

@@ -1,7 +1,7 @@
 // Run in a DedicatedWorker with a fresh OPFS origin. Post {module} where
 // module is the compiled WebAssembly.Module. Optional cases contain prepared
 // {kind, input, audio?, codec, expected?} bytes and a reference packet.
-import { Codec, Kind, WinkError, loadWink } from './wink.mjs';
+import { Codec, Kind, WinkError, loadWink } from './internal/wink.mjs';
 
 function equal(actual, expected) {
   if (actual.length !== expected.length || !expected.every((byte, i) => byte === actual[i]))

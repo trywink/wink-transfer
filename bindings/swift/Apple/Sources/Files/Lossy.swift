@@ -49,8 +49,11 @@ extension WinkTransfer {
         try Task.checkCancellation()
         return try compress(converted, to: file, receiver: receiver)
     }
+}
 
-    private static func encodeJPEG(_ url: URL, to output: URL, quality: Double) throws {
+@available(macOS 13, iOS 16, *)
+private extension WinkTransfer {
+    static func encodeJPEG(_ url: URL, to output: URL, quality: Double) throws {
         guard (0...1).contains(quality) else { throw ImagePreparationError.invalidQuality }
         guard url.isFileURL, (url.host ?? "").isEmpty,
               let source = CGImageSourceCreateWithURL(url as CFURL, nil),
