@@ -2,7 +2,7 @@
 import Foundation
 import XCTest
 import AVFoundation
-import WinkTransfer
+import WinkTransferBridge
 
 @available(macOS 13, iOS 16, *)
 final class NativeMediaTests: XCTestCase {

@@ -1,65 +1,48 @@
-# Kotlin
+# Kotlin/JVM
 
-The Android library targets arm64-v8a with API level 24 or higher. Set ANDROID_NDK_HOME to an installed NDK r28 or newer, JAVA_HOME to a JDK, and KOTLINC to the Kotlin compiler executable. Install the Rust target aarch64-linux-android. Run `sh bindings/kotlin/android.sh` from the crate root. Add `target/android/wink-transfer.aar` as a local dependency in a Kotlin Android app with a compatible Kotlin runtime. The AAR includes the JNI library and consumer keep rules. The desktop script `sh bindings/kotlin/build.sh` emits a JVM library JAR and JNI library in bindings/kotlin/build. Set java.library.path to that directory.
+Build the JAR and native library together on macOS or Linux. Use a JDK with JNI headers, Kotlin, a C compiler and Rust with Cargo. Set `JAVA_HOME` to the JDK and put `kotlinc` on your path or set `KOTLINC` to its executable.
+
+From the repository root, build and run the [Gradle example](example/src/main/kotlin/Main.kt) with JDK 21 and Gradle 8.14.3.
+
+```sh
+./bindings/kotlin/build.sh
+gradle -p bindings/kotlin/example run
+```
+
+## Add to a Gradle application
+
+In your Kotlin/JVM application's `build.gradle.kts`, point to the output directory for your platform. This example assumes sibling repositories and the Gradle application plugin.
+
+```kotlin
+val nativeDir = file("../wink-transfer/bindings/kotlin/build")
+dependencies { implementation(files(nativeDir.resolve("wink-transfer.jar"))) }
+tasks.named<JavaExec>("run") {
+    systemProperty("java.library.path", nativeDir.absolutePath)
+}
+```
+
+For deployment, ship the matching `libwink_transfer_jni.dylib` or `libwink_transfer_jni.so` and set `-Djava.library.path` to its directory when starting the JVM.
+
+## Write and restore a packet
+
+Use absolute paths. The source must exist and both output paths must be new. Run file operations off the UI thread.
 
 ```kotlin
 import dev.trywink.transfer.WinkTransfer
-val packet = WinkTransfer.compress(WinkTransfer.Media.Video(videoTrack, voiceTrack))
-val tracks = WinkTransfer.decompress(packet).asMedia()
-```
-
-Invoke on a background dispatcher. Do not modify input arrays during the call. Inputs are in memory. Give kind 1 a PNG, kind 2 an encoded M4A, or kind 3 an encoded video track plus optional M4A. The Kotlin adapter snapshots inputs and returns independent byte arrays. Handle IllegalArgumentException on invalid packets and limits. Keep the original until the receiver confirms success.
-
-Path-only media API:
-```kotlin
-WinkTransfer.compress(WinkTransfer.VIDEO, inputFile, audioFile, packetFile)
-val kind = WinkTransfer.decompress(packetFile, newOutputDirectory)
-```
-Use absolute local File paths in application-controlled directories. Content URIs
-must be resolved by the application; they are not filesystem paths. Kotlin encodes
-paths with strict UTF-8 (emoji supported; malformed UTF-16 and NUL rejected).
-JNI transfers only path bytes. Rust opens, validates, processes and writes assets.
-Output must not exist. Decompression creates `main` and optionally `audio`.
-Run off the UI thread. `pack`/`unpack` remain legacy in-memory APIs;
-ByteArray compatibility overloads snapshot input. Native statuses 6 and 7
-report I/O failure and existing destination respectively (IllegalArgumentException).
-
-Compatibility update: ByteArray compress/decompress aliases remain available and
-snapshot input. Prefer the ByteBuffer compress overload when bytes already exist:
-it requires direct buffers and borrows only position..limit, preserving cursors.
-Do not mutate buffers (including aliases) during the synchronous call. JNI retains
-no pointers after return; arguments keep the buffers alive during the call.
-
-## Choosing a codec
-
-Use the typed constructors with the same `WinkTransfer.compress` functions. Omit
-the codec for automatic selection. An optional set describes the formats the
-receiver accepts. Supply that set from the negotiated capabilities of the peer.
-Omitting the set assumes a receiver with all v1 formats.
-
-```kotlin
-import dev.trywink.transfer.WinkTransfer
-import dev.trywink.transfer.WinkTransfer.Codec
 import dev.trywink.transfer.WinkTransfer.Media
+import dev.trywink.transfer.WinkTransfer.TransferPacket
+import java.io.File
 
-val png = Media.Png(sourceFile, codec = Codec.WebPLossless)
-WinkTransfer.compress(png, packetFile, receiver = setOf(Codec.WebPLossless))
-val tracks = Media.Video(videoBuffer, audioBuffer, codec = Codec.Brotli9)
-val bytes = WinkTransfer.compress(tracks)
+fun roundTrip(source: File, output: File, directory: File): Media<File> {
+    val packet: TransferPacket = WinkTransfer.compress(Media.Png(source), output)
+    return WinkTransfer.restore(packet, directory)
+}
 ```
 
-| Request | Applies to |
-|---|---|
-| `Codec.Auto` | Select a compatible representation. Original bytes are allowed only if the receiver accepts them. |
-| `Codec.Original` | Wrap the original bytes in a v1 packet. |
-| `Codec.WebPLossless` | Eligible 8-bit PNG pixels. |
-| `Codec.DeltaBrotli6` | Eligible RGBA16 PNG pixels. |
-| `Codec.Brotli9` | Prepared M4A or the separate M4A alongside a prepared MP4. |
+For a received file, use `TransferPacket(receivedFile)`. Read the restored file from `main` and any separate audio track from `audio`. Use `Media.Audio(m4a)` or `Media.Video(mp4, m4a)` for prepared tracks.
 
-An explicit codec never falls back. Catch `WinkTransfer.CodecUnavailable` for a
-mismatched receiver, an unsupported image profile or a missing track.
-`WinkTransfer.NoGain` means the component failed the v1 size rule. Both extend
-`IllegalArgumentException`. A successful transform can still have more total
-bytes after the 36-byte header. Compare the final file sizes when deciding
-whether to send the packet. The Kotlin adapter takes already encoded tracks.
-Use the same build for the JAR, JNI library and Rust core.
+Automatic selection is the default. To require a specific [codec](../../docs/CODECS.md), use e.g. `Media.Audio(m4a, WinkTransfer.Codec.Brotli9)`. An explicit request can throw `WinkTransfer.CodecUnavailable` or `WinkTransfer.NoGain`. Compare the complete packet size with the source before deciding what to send.
+
+## Android
+
+With `ANDROID_NDK_HOME` set and the `aarch64-linux-android` Rust target installed, run `./bindings/kotlin/android.sh` to generate `target/android/wink-transfer.aar` for arm64-v8a, API 24 or later. Include it with `implementation(files("libs/wink-transfer.aar"))` after copying it to your module's `libs` directory.

@@ -19,5 +19,5 @@ esac
  "$HERE/wink_transfer_jni.c" "$ROOT/target/release/libwink_transfer.a" \
  $SYSTEM_LIBS -o "$OUT/$LIB"
 "$KOTLINC" "$HERE/WinkTransfer.kt" -d "$OUT/wink-transfer.jar"
-"$KOTLINC" -cp "$OUT/wink-transfer.jar" "$HERE/Smoke.kt" -include-runtime -d "$OUT/smoke.jar"
+"$KOTLINC" -Xfriend-paths="$OUT/wink-transfer.jar" -cp "$OUT/wink-transfer.jar" "$HERE/Smoke.kt" -include-runtime -d "$OUT/smoke.jar"
 "$JAVA_HOME/bin/java" -Djava.library.path="$OUT" -cp "$OUT/wink-transfer.jar:$OUT/smoke.jar" SmokeKt

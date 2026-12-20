@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import WinkTransfer
+@testable import WinkTransferBridge
 final class TransferTests: XCTestCase {
     func testTypedMedia() throws {
         let input = Data([1, 2, 3])

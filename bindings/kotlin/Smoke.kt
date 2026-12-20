@@ -28,7 +28,7 @@ private fun codecChecks(root: File) {
     check(WinkTransfer.compress(Media.Audio(view, Codec.Brotli9)).contentEquals(packed))
     val borrowed = Media.Video(view, view.asReadOnlyBuffer(), Codec.Brotli9)
     val tracks = WinkTransfer.decompress(WinkTransfer.compress(borrowed))
-    check(tracks.main.contentEquals(audio) && tracks.audio.contentEquals(audio))
+    check(tracks.main.contentEquals(audio) && tracks.audio!!.contentEquals(audio))
     expectFailure<WinkTransfer.CodecUnavailable> { WinkTransfer.compress(borrowed, receiver = original) }
     check(view.position() == 1 && view.limit() == audio.size + 1)
     val input = File(root, "typed.m4a").apply { writeBytes(audio) }
@@ -36,7 +36,10 @@ private fun codecChecks(root: File) {
     val file = Media.Audio(input, codec = Codec.Brotli9)
     expectFailure<WinkTransfer.CodecUnavailable> { WinkTransfer.compress(file, output, receiver = original) }
     check(!output.exists() && input.readBytes().contentEquals(audio))
-    WinkTransfer.compress(file, output, receiver = setOf(Codec.Brotli9, Codec.Original))
+    val packet = WinkTransfer.compress(file, output, receiver = setOf(Codec.Brotli9, Codec.Original))
+    check(packet.file == output)
+    val restored = WinkTransfer.restore(packet, File(root, "typed-restored"))
+    check(restored is Media.Audio && restored.main.readBytes().contentEquals(audio))
     check(output.readBytes().contentEquals(packed))
     expectFailure<IllegalArgumentException> { WinkTransfer.compress(file, output) }
     check(output.readBytes().contentEquals(packed))
@@ -48,9 +51,9 @@ fun main() {
     direct.put(byteArrayOf(9, 1, 2, 3, 8, 7)).position(1).limit(4)
     val borrowed = WinkTransfer.decompress(WinkTransfer.compress(WinkTransfer.Media.Raw(direct)))
     check(borrowed.main.contentEquals(byteArrayOf(1, 2, 3)))
-    check(borrowed.asMedia() is WinkTransfer.Media.Raw)
+    check(borrowed is WinkTransfer.Media.Raw)
     val typed = WinkTransfer.Media.Video(byteArrayOf(42), byteArrayOf(12))
-    check(WinkTransfer.decompress(WinkTransfer.compress(typed)).asMedia().audio!!.contentEquals(byteArrayOf(12)))
+    check(WinkTransfer.decompress(WinkTransfer.compress(typed)).audio!!.contentEquals(byteArrayOf(12)))
     check(direct.position() == 1 && direct.limit() == 4)
     check(runCatching { WinkTransfer.compress(0, java.nio.ByteBuffer.allocate(1)) }.isFailure)
     val root = Files.createTempDirectory("wink-kotlin-").toFile()

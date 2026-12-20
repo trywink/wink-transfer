@@ -46,25 +46,54 @@ object WinkTransfer {
         }
     }
 
-    @JvmStatic fun compress(media: Media<java.io.File>, output: java.io.File) =
+    /** A local WNKT1 file. Its contents are checked when restored. */
+    data class TransferPacket(val file: java.io.File)
+
+    @JvmStatic @JvmName("compressToPacket")
+    fun compress(media: Media<java.io.File>, output: java.io.File): TransferPacket {
         encode(media, output, ALL)
-    @JvmStatic fun compress(media: Media<java.io.File>, output: java.io.File, receiver: Set<Codec.Format>) =
+        return TransferPacket(output)
+    }
+
+    @JvmStatic @JvmName("compressToPacket")
+    fun compress(media: Media<java.io.File>, output: java.io.File, receiver: Set<Codec.Format>): TransferPacket {
+        encode(media, output, mask(receiver))
+        return TransferPacket(output)
+    }
+
+    @JvmStatic fun restore(packet: TransferPacket, outputDirectory: java.io.File): Media<java.io.File> {
+        val main = java.io.File(outputDirectory, "main")
+        return when (decompress(packet.file, outputDirectory)) {
+            RAW -> Media.Raw(main)
+            PNG -> Media.Png(main)
+            AUDIO -> Media.Audio(main)
+            VIDEO -> Media.Video(main, java.io.File(outputDirectory, "audio").takeIf { it.isFile })
+            else -> throw IllegalArgumentException("Invalid media kind")
+        }
+    }
+
+    // Retain descriptors for already compiled clients.
+    @JvmStatic @JvmSynthetic @JvmName("compress")
+    internal fun writeLegacy(media: Media<java.io.File>, output: java.io.File) =
+        encode(media, output, ALL)
+    @JvmStatic @JvmSynthetic @JvmName("compress")
+    internal fun writeLegacy(media: Media<java.io.File>, output: java.io.File, receiver: Set<Codec.Format>) =
         encode(media, output, mask(receiver))
     private fun encode(media: Media<java.io.File>, output: java.io.File, supported: Int) =
         encodePaths(media.kind, media.codec.request, supported, path(media.main), media.audio?.let(::path), path(output))
 
-    @JvmStatic fun compress(media: Media<java.nio.ByteBuffer>): ByteArray =
+    @JvmStatic @JvmSynthetic @JvmName("compress") internal fun compress(media: Media<java.nio.ByteBuffer>): ByteArray =
         encode(media, ALL)
-    @JvmStatic fun compress(media: Media<java.nio.ByteBuffer>, receiver: Set<Codec.Format>): ByteArray =
+    @JvmStatic @JvmSynthetic @JvmName("compress") internal fun compress(media: Media<java.nio.ByteBuffer>, receiver: Set<Codec.Format>): ByteArray =
         encode(media, mask(receiver))
     private fun encode(media: Media<java.nio.ByteBuffer>, supported: Int): ByteArray {
         val audio = media.audio
         require(media.main.isDirect && (audio == null || audio.isDirect)) { "Direct buffers required" }
         return encodeDirect(media.kind, media.codec.request, supported, media.main.slice(), audio?.slice())
     }
-    @JvmStatic @JvmName("compressArray") fun compress(media: Media<ByteArray>): ByteArray =
+    @JvmStatic @JvmName("compressArray") @JvmSynthetic internal fun compress(media: Media<ByteArray>): ByteArray =
         encodeArray(media.kind, media.codec.request, ALL, media.main, media.audio ?: byteArrayOf())
-    @JvmStatic @JvmName("compressArray") fun compress(media: Media<ByteArray>, receiver: Set<Codec.Format>): ByteArray =
+    @JvmStatic @JvmName("compressArray") @JvmSynthetic internal fun compress(media: Media<ByteArray>, receiver: Set<Codec.Format>): ByteArray =
         encodeArray(media.kind, media.codec.request, mask(receiver), media.main, media.audio ?: byteArrayOf())
     @JvmStatic private external fun encodeArray(kind: Int, codec: Int, supported: Int, input: ByteArray, audio: ByteArray): ByteArray
     @JvmStatic private external fun encodeDirect(kind: Int, codec: Int, supported: Int, input: java.nio.ByteBuffer, audio: java.nio.ByteBuffer?): ByteArray
@@ -77,7 +106,7 @@ object WinkTransfer {
         System.loadLibrary("wink_transfer_jni")
         check(version() == 1) { "Unsupported Wink Transfer ABI" }
     }
-    data class Packet(val kind: Int, val main: ByteArray, val audio: ByteArray) {
+    private class Packet(val kind: Int, val main: ByteArray, val audio: ByteArray) {
         fun asMedia(): Media<ByteArray> = when (kind) {
             RAW -> Media.Raw(main)
             PNG -> Media.Png(main)
@@ -88,12 +117,12 @@ object WinkTransfer {
     }
     external fun version(): Int
     // Compatibility ABI for existing JVM callers.
-    @JvmStatic external fun pack(kind: Int, input: ByteArray, audio: ByteArray = byteArrayOf()): ByteArray
-    // Compatibility ABI for existing JVM callers.
-    @JvmStatic external fun unpack(packet: ByteArray): Packet
-    @JvmStatic fun compress(kind: Int, input: ByteArray, audio: ByteArray = byteArrayOf()): ByteArray = pack(kind, input, audio)
-    @JvmStatic fun decompress(packet: ByteArray): Packet = unpack(packet)
-    @JvmStatic fun compress(kind: Int, input: java.nio.ByteBuffer, audio: java.nio.ByteBuffer? = null): ByteArray {
+    @JvmStatic @JvmSynthetic @JvmName("pack") internal external fun pack(kind: Int, input: ByteArray, audio: ByteArray = byteArrayOf()): ByteArray
+    // The JNI decoder constructs Packet internally.
+    @JvmStatic private external fun unpack(packet: ByteArray): Packet
+    @JvmStatic @JvmSynthetic @JvmName("compress") internal fun compress(kind: Int, input: ByteArray, audio: ByteArray = byteArrayOf()): ByteArray = pack(kind, input, audio)
+    @JvmSynthetic internal fun decompress(packet: ByteArray): Media<ByteArray> = unpack(packet).asMedia()
+    @JvmStatic @JvmSynthetic @JvmName("compress") internal fun compress(kind: Int, input: java.nio.ByteBuffer, audio: java.nio.ByteBuffer? = null): ByteArray {
         require(input.isDirect && (audio == null || audio.isDirect)) { "Direct buffers required" }
         return compressDirect(kind, input.slice(), audio?.slice())
     }
@@ -107,10 +136,10 @@ object WinkTransfer {
         val encoded = encoder.encode(java.nio.CharBuffer.wrap(value))
         return ByteArray(encoded.remaining()).also { encoded.get(it) }
     }
-    @JvmStatic fun compress(kind: Int, input: java.io.File, audio: java.io.File? = null, output: java.io.File) {
+    @JvmStatic @JvmSynthetic @JvmName("compress") internal fun compress(kind: Int, input: java.io.File, audio: java.io.File? = null, output: java.io.File) {
         compressPaths(kind, path(input), audio?.let { path(it) }, path(output))
     }
-    @JvmStatic fun decompress(input: java.io.File, outputDirectory: java.io.File): Int =
+    @JvmStatic @JvmSynthetic @JvmName("decompress") internal fun decompress(input: java.io.File, outputDirectory: java.io.File): Int =
         decompressPaths(path(input), path(outputDirectory))
     @JvmStatic private external fun compressPaths(kind: Int, input: ByteArray, audio: ByteArray?, output: ByteArray)
     @JvmStatic private external fun decompressPaths(input: ByteArray, output: ByteArray): Int

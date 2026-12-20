@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import WinkTransfer
+import WinkTransferBridge
 
 final class SelectionTests: XCTestCase {
     // Plain 128 x 32 RGB8 and RGBA16 PNGs containing only IHDR, IDAT and IEND.
