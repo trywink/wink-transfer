@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) && canImport(ImageIO) && (os(macOS) || os(iOS))
 import Foundation
 import XCTest
 import AVFoundation
@@ -74,3 +75,4 @@ final class LossyTests: XCTestCase {
         XCTAssertEqual(audio.length, AVAudioFramePosition(seconds * 24000))
     }
 }
+#endif

@@ -48,7 +48,7 @@ def assemble(dist, version):
     check(not difference, f"Missing or unexpected release assets: {sorted(difference)}")
     verify_zip(dist / XC, [f"CWinkTransfer.xcframework/{p}/libwink_transfer.a"
                            for p in ("ios-arm64", "ios-arm64-simulator", "macos-arm64")])
-    sources = sorted(Path("bindings/swift/Apple/Sources").rglob("*.swift"))
+    sources = sorted(Path("bindings/swift/Sources").rglob("*.swift"))
     verify_zip(dist / SWIFT, ["Package.swift", XC, *(str(path) for path in sources)])
     with zipfile.ZipFile(dist / SWIFT) as package:
         for source in sources:

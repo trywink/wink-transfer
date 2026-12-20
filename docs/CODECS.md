@@ -1,6 +1,6 @@
 # Choosing an encoding
 
-Omit `codec` to let Wink Transfer choose a lossless encoding. [Measured savings](PERFORMANCE.md) use synthetic inputs of about 10 MB and include packet overhead. Lossless figures come from the shared core. Lossy figures use each platform’s encoder.
+Omit `codec` to let Wink Transfer choose a lossless encoding. [Measured savings](PERFORMANCE.md) use synthetic inputs of about 10 MB and include packet overhead. Lossless figures come from the shared core. Lossy figures use each platform’s encoder. Swift conversions require iOS or macOS. JVM conversions require desktop FFmpeg.
 
 | Media | Input | Encoding → restored format | Lossy? | Measured savings |
 | --- | --- | --- | --- | ---: |
@@ -20,7 +20,7 @@ Omit `codec` to let Wink Transfer choose a lossless encoding. [Measured savings]
 | Video | MOV | H.264 → MP4 | Yes | JVM 60.45% |
 | Any | Any file | Original → identical file | No | No savings, plus packet overhead |
 
-## Swift · iOS and macOS
+## Swift · iOS, macOS and Linux
 
 ```swift
 import WinkTransfer
@@ -29,7 +29,7 @@ let packet = try WinkTransfer.compress(.png(imageURL), to: packetURL, codec: .we
 let image = try WinkTransfer.restore(packet, to: newDirectoryURL)
 ```
 
-## Kotlin/JVM · macOS and Linux
+## Kotlin · Android, macOS and Linux
 
 ```kotlin
 import dev.trywink.transfer.WinkTransfer

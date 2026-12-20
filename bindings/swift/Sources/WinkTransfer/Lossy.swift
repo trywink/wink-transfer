@@ -1,3 +1,4 @@
+#if canImport(AVFoundation) && canImport(ImageIO) && (os(macOS) || os(iOS))
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -79,3 +80,4 @@ private extension WinkTransfer {
         guard CGImageDestinationFinalize(destination) else { throw ImagePreparationError.encodingFailed }
     }
 }
+#endif

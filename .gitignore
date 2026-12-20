@@ -7,7 +7,7 @@
 /target-apple/
 **/.build/
 **/.swiftpm/
-/bindings/swift/Apple/Artifacts/
+/bindings/swift/Artifacts/
 /bindings/kotlin/build/
 /target-linux/
 /target-web/

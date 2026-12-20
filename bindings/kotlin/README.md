@@ -1,18 +1,37 @@
-# Kotlin/JVM
+# Kotlin for Android and JVM
 
-Use typed files to create and restore packets on macOS or Linux. Inputs above 64 MiB combined stream in 4 MiB blocks.
+Use the same typed file API to compress and restore media on Android, macOS and Linux. Combined inputs above 64 MiB stream in 4 MiB blocks.
 
-## Run the example
+| Platform | Package | Supported targets |
+| --- | --- | --- |
+| [Android](#android) | AAR | API 24+ · arm64-v8a |
+| [Kotlin/JVM](#kotlinjvm) | JAR | macOS and Linux · ARM64 and x86_64 |
 
-With JDK 21 and Gradle 8.14.3, run the [PNG round-trip test](example/src/test/kotlin/PngRoundTripTest.kt) against a packaged JAR for your platform. It checks the restored media type, dimensions and pixel color including alpha.
+Both packages include the native Rust core. [Optional lossy conversion](#optional-lossy-conversion-on-desktop) requires the desktop JAR and FFmpeg.
 
-```sh
-gradle -p bindings/kotlin/example test -PwinkJar=/absolute/path/to/wink-transfer-0.1.0-macos-arm64.jar
+See [Gradle setup](../../docs/INSTALLATION.md#kotlin) for release downloads and local dependencies. Replace `0.1.0` below with your release version.
+
+## Android
+
+Use the arm64-v8a AAR on Android API 24 or later. This artifact includes JNI and excludes the desktop FFmpeg adapter.
+
+```kotlin
+repositories {
+    ivy {
+        url = uri("https://github.com/trywink/wink-transfer/releases/download/")
+        patternLayout { artifact("[revision]/[artifact]-[revision].[ext]") }
+        metadataSources { artifact() }
+        content { includeModule("dev.trywink", "wink-transfer-android") }
+    }
+}
+dependencies { implementation("dev.trywink:wink-transfer-android:0.1.0@aar") }
 ```
 
-To build from source, install Kotlin 2.2.20, a C compiler and Rust with Cargo. Set `JAVA_HOME` and put `kotlinc` on your path. From the repository root, run `./bindings/kotlin/build.sh`, then `gradle -p bindings/kotlin/example test`.
+To build locally, set `ANDROID_NDK_HOME` to NDK r28c, install the `aarch64-linux-android` Rust target and run `./bindings/kotlin/android.sh`. Copy `target/android/wink-transfer.aar` to the module's `libs` directory and add `implementation(files("libs/wink-transfer.aar"))`.
 
-## Add to a Gradle application
+On Android, use files in an app-owned directory such as `context.cacheDir`. For a `content://` URI, copy the input to a local file before calling `compress`.
+
+## Kotlin/JVM
 
 Pick a version and classifier listed in [GitHub Releases](https://github.com/trywink/wink-transfer/releases). The JAR includes JNI for a single platform and loads it from the JVM temporary directory. The directory must allow native code execution.
 
@@ -32,6 +51,16 @@ dependencies { implementation("dev.trywink:wink-transfer:0.1.0:macos-arm64@jar")
 ```
 
 For a local JAR, use `implementation(files("libs/wink-transfer-0.1.0-macos-arm64.jar"))` instead.
+
+## Run the example
+
+On macOS or Linux with JDK 21 and Gradle 8.14.3, run the [PNG round-trip test](example/src/test/kotlin/PngRoundTripTest.kt) against a packaged JAR for your platform. It checks the restored media type, dimensions and pixel color including alpha.
+
+```sh
+gradle -p bindings/kotlin/example test -PwinkJar=/absolute/path/to/wink-transfer-0.1.0-macos-arm64.jar
+```
+
+To build from source, install Kotlin 2.2.20, a C compiler and Rust with Cargo. Set `JAVA_HOME` and put `kotlinc` on your path. From the repository root, run `./bindings/kotlin/build.sh`, then `gradle -p bindings/kotlin/example test`.
 
 ## Write and restore a packet
 
@@ -95,21 +124,3 @@ fun encodeMovie(ffmpeg: File, source: File, output: File) =
 HEIC requires a matching `ffprobe` beside `ffmpeg` with stream group support (tested with FFmpeg 9.0.1). The adapter checks the full image dimensions before packaging. It rejects ambiguous layouts and incomplete tile grids with `DesktopTransfer.TranscodeFailed`.
 
 Conversion can change colors and discard metadata and additional tracks. The source must be readable by the installed FFmpeg build. A profile mismatch throws `WinkTransfer.CodecUnavailable`. A missing executable, failed conversion or 120-second timeout throws `DesktopTransfer.TranscodeFailed`.
-
-## Android
-
-Use the arm64-v8a AAR on Android API 24 or later. This artifact includes JNI and excludes the desktop FFmpeg adapter.
-
-```kotlin
-repositories {
-    ivy {
-        url = uri("https://github.com/trywink/wink-transfer/releases/download/")
-        patternLayout { artifact("[revision]/[artifact]-[revision].[ext]") }
-        metadataSources { artifact() }
-        content { includeModule("dev.trywink", "wink-transfer-android") }
-    }
-}
-dependencies { implementation("dev.trywink:wink-transfer-android:0.1.0@aar") }
-```
-
-To build locally, set `ANDROID_NDK_HOME` to NDK r28c, install the `aarch64-linux-android` Rust target and run `./bindings/kotlin/android.sh`. Copy `target/android/wink-transfer.aar` to the module's `libs` directory and add `implementation(files("libs/wink-transfer.aar"))`.

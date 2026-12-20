@@ -42,22 +42,22 @@ let package = Package(
         .target(
             name: "WinkTransferBridge",
             dependencies: ["CWinkTransfer"],
-            path: "bindings/swift/Apple/Sources/WinkTransfer"
+            path: "bindings/swift/Sources/WinkTransferBridge"
         ),
         .target(
             name: "WinkTransfer",
             dependencies: ["WinkTransferBridge"],
-            path: "bindings/swift/Apple/Sources/Files"
+            path: "bindings/swift/Sources/WinkTransfer"
         ),
         .testTarget(
             name: "WinkTransferTests",
             dependencies: ["WinkTransferBridge", "CWinkTransfer"],
-            path: "bindings/swift/Apple/Tests/WinkTransferTests"
+            path: "bindings/swift/Tests/WinkTransferTests"
         ),
         .testTarget(
             name: "FileTests",
             dependencies: ["WinkTransfer"],
-            path: "bindings/swift/Apple/Tests/FileTests",
+            path: "bindings/swift/Tests/FileTests",
             resources: [.copy("Stripes.png")]
         )
     ]

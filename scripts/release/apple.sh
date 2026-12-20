@@ -21,7 +21,7 @@ export CARGO_PROFILE_RELEASE_STRIP=debuginfo
 "$swift_dir/build-xcframework.sh"
 # Cargo's profile does not strip debug symbols from prebuilt Rust libraries.
 # Strip only the distribution copy and retain all external linker symbols.
-cp -R "$swift_dir/Apple/Artifacts/CWinkTransfer.xcframework" "$stage/"
+cp -R "$swift_dir/Artifacts/CWinkTransfer.xcframework" "$stage/"
 for library in "$stage"/CWinkTransfer.xcframework/*/libwink_transfer.a; do
     xcrun strip -S -x "$library"
 done
@@ -38,10 +38,11 @@ archive=CWinkTransfer.xcframework.zip
 unzip -tq "$stage/$archive"
 # Package the same tracked Swift sources as the remote manifest.
 package="$stage/package"
-mkdir -p "$package/bindings/swift/Apple"
+mkdir -p "$package/bindings/swift"
 cp "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$stage/$archive" "$package/"
-cp -R "$swift_dir/Apple/Sources" "$package/bindings/swift/Apple/"
-cp -R "$swift_dir/Apple/Tests" "$package/bindings/swift/Apple/"
+mkdir -p "$package/bindings/swift/Sources"
+cp -R "$swift_dir/Sources/WinkTransfer" "$swift_dir/Sources/WinkTransferBridge" "$package/bindings/swift/Sources/"
+cp -R "$swift_dir/Tests" "$package/bindings/swift/"
 python3 "$root/scripts/release/swift-manifest.py" --local 0.0.0 "$stage/$archive" > "$package/Package.swift"
 
 bundle=WinkTransfer-SwiftPM.zip

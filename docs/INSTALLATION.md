@@ -13,7 +13,7 @@ The direct URLs below require publicly accessible release assets.
 
 ## Swift
 
-For iOS 13+, the iOS simulator and macOS 11+, all on ARM64. In Xcode, add `https://github.com/trywink/wink-transfer.git` as a package dependency, select **Exact Version** and link **WinkTransfer** to your app target. SwiftPM verifies the XCFramework using the checksum in the tagged manifest.
+For Linux, [build the Swift package from source](../bindings/swift/README.md#linux). The prebuilt package supports iOS 13+, the iOS simulator and macOS 11+, all on ARM64. In Xcode, add `https://github.com/trywink/wink-transfer.git` as a package dependency, select **Exact Version** and link **WinkTransfer** to your app target. SwiftPM verifies the XCFramework using the checksum in the tagged manifest.
 
 For Swift tools 5.9+ projects, add these entries to `Package.swift`.
 

@@ -1,26 +1,45 @@
 # Swift Package Manager
 
+The Swift package lives in `bindings/swift`. Use the same typed file API on macOS, iOS and Linux.
+
+## macOS and iOS
+
 Targets arm64 on macOS 11+, iOS 13+ and the iOS simulator. On Apple silicon with Xcode, Swift 5.9+ and Rust, run from the repository root.
 
 ```sh
 rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
 ./bindings/swift/build-xcframework.sh
-swift test --package-path bindings/swift/Apple -j 2
+swift test --package-path bindings/swift -j 2
 ```
 
-In Xcode, add `bindings/swift/Apple` as a local package and select **WinkTransfer**. For a Swift package next to this checkout, add these entries to its manifest.
+In Xcode, add `bindings/swift` as a local package and select **WinkTransfer**. For a Swift package next to this checkout, add these entries to its manifest.
 
 ```swift
 // Package dependencies
-.package(name: "WinkTransfer", path: "../wink-transfer/bindings/swift/Apple")
+.package(name: "WinkTransfer", path: "../wink-transfer/bindings/swift")
 
 // Target dependencies
 .product(name: "WinkTransfer", package: "WinkTransfer")
 ```
 
+## Linux
+
+The source package links the Rust library through its C interface. The release XCFramework and the optional ImageIO and AVFoundation conversions are specific to Apple platforms. Tested with Swift 6.4 on Linux ARM64.
+
+From the repository root, build the shared library and run the file and bridge tests.
+
+```sh
+CARGO_TARGET_DIR="$PWD/target-linux" cargo build --locked --release
+lib="$PWD/target-linux/release"
+export LD_LIBRARY_PATH="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+swift test --package-path bindings/swift -Xlinker "-L$lib"
+```
+
+For a local SwiftPM dependency, use the same path and product shown above. Pass the library search path when building your app and make `libwink_transfer.so` available at runtime.
+
 ## Run the example
 
-The [Swift Testing example](Apple/Tests/FileTests/PNGExample.swift) checks that the packet is smaller for [this PNG](Apple/Tests/FileTests/Stripes.png) and that every restored pixel matches. Use Xcode 16+ on Apple silicon.
+The [Swift Testing example](Tests/FileTests/PNGExample.swift) checks that the packet is smaller for [this PNG](Tests/FileTests/Stripes.png) and that every restored pixel matches. Use Xcode 16+ on Apple silicon.
 
 With the [prebuilt Swift package](../../docs/INSTALLATION.md#swift), run the test from your project root.
 
@@ -31,7 +50,7 @@ swift test --package-path vendor/WinkTransfer --filter pngRoundTrip
 From a source checkout, build the XCFramework above and run the same test.
 
 ```sh
-swift test --package-path bindings/swift/Apple --filter pngRoundTrip
+swift test --package-path bindings/swift --filter pngRoundTrip
 ```
 
 ## Transfer a PNG

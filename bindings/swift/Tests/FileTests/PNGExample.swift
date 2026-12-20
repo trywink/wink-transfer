@@ -1,4 +1,4 @@
-#if canImport(Testing)
+#if canImport(Testing) && canImport(ImageIO)
 import Foundation
 import ImageIO
 import Testing

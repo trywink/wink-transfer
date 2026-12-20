@@ -3,8 +3,8 @@ set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
 export CARGO_TARGET_DIR="$ROOT/target-apple"
-mkdir -p "$HERE/Apple/Artifacts"
-work=$(mktemp -d "$HERE/Apple/Artifacts/.build-XXXXXXXX")
+mkdir -p "$HERE/Artifacts"
+work=$(mktemp -d "$HERE/Artifacts/.build-XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/headers"
 cp -f "$ROOT/include/wink_transfer.h" "$work/headers/"
@@ -17,6 +17,6 @@ xcodebuild -create-xcframework \
  -library "$CARGO_TARGET_DIR/aarch64-apple-ios-sim/release/libwink_transfer.a" -headers "$work/headers" \
  -library "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/libwink_transfer.a" -headers "$work/headers" \
  -output "$work/CWinkTransfer.xcframework"
-dest="$HERE/Apple/Artifacts/CWinkTransfer.xcframework"
+dest="$HERE/Artifacts/CWinkTransfer.xcframework"
 rm -rf "$dest"
 mv -f "$work/CWinkTransfer.xcframework" "$dest"
