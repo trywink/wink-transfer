@@ -32,7 +32,8 @@ writeFileSync('package.json', JSON.stringify({
     '.': {types: './index.d.mts', import: './index.mjs'},
     './wink_transfer.wasm': './wink_transfer.wasm',
   },
-  files: ['index.mjs', 'index.d.mts', 'internal/wink.mjs', 'wink_transfer.wasm', 'THIRD_PARTY_NOTICES.md'],
+  files: ['index.mjs', 'index.d.mts', 'internal/wink.mjs', 'wink_transfer.wasm',
+          'example.html', 'example.worker.mjs', 'THIRD_PARTY_NOTICES.md'],
 }, null, 2) + '\n');
 JS
 
@@ -53,34 +54,7 @@ cp bindings/wasm/internal/wink.mjs "$stage/internal/"
 if [ -f THIRD_PARTY_NOTICES.md ]; then
     cp THIRD_PARTY_NOTICES.md "$stage/"
 fi
+cp bindings/wasm/example.html bindings/wasm/example.worker.mjs bindings/wasm/README.md "$stage/"
 cd "$stage"
-cat > README.md <<'DOC'
-# Wink Transfer
-
-Use a dedicated module worker on HTTPS or localhost. Before calling the worker, save your file at the root of the origin private file system (OPFS) and close its writer.
-
-## Vite
-
-```js
-import { loadWinkTransfer, Media } from '@trywink/transfer';
-import wasmUrl from '@trywink/transfer/wink_transfer.wasm?url';
-
-const transfer = await loadWinkTransfer(wasmUrl);
-const packet = await transfer.compress(Media.png('capture.png'));
-const restored = await transfer.restore(packet);
-self.postMessage({packet: packet.name, image: restored.input});
-```
-
-Await one file operation at a time. Remove the generated files from OPFS after their last use.
-
-## Static hosting
-
-Extract the archive with `tar -xzf archive.tgz --strip-components=1 -C public/wink` after creating the destination directory. Serve the JavaScript modules and WASM binary together. Use the following imports in place of the Vite imports.
-
-```js
-import { loadWinkTransfer, Media } from '/wink/index.mjs';
-const wasmUrl = '/wink/wink_transfer.wasm';
-```
-DOC
 npm pack --ignore-scripts --offline --silent >/dev/null
 mv -f "trywink-transfer-$version.tgz" "$out/wink-transfer-web-$version.tgz"

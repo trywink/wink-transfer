@@ -5,14 +5,20 @@
 <p align="center">Compress images, audio and video in Swift, Kotlin and Web.<br>
 Pack on one platform. Restore on another.</p>
 <p align="center">
-  <a href="#swift"><img src="docs/assets/swift.svg" alt="Swift · SPM"></a>
-  <a href="#kotlin"><img src="docs/assets/kotlin.svg" alt="Kotlin · Gradle"></a>
-  <a href="#web"><img src="docs/assets/web.svg" alt="Web · WASM"></a>
+  <a href="#swift"><img src="docs/assets/ios.svg" alt="iOS"></a>
+  <a href="#swift"><img src="docs/assets/macos.svg" alt="macOS"></a>
+  <a href="#kotlin"><img src="docs/assets/android.svg" alt="Android"></a>
+  <a href="#kotlin"><img src="docs/assets/linux.svg" alt="Linux"></a>
+  <a href="#web"><img src="docs/assets/web.svg" alt="Web"></a>
 </p>
+
+[Install prebuilt packages](docs/INSTALLATION.md) · [GitHub Releases](https://github.com/trywink/wink-transfer/releases)
+
+Use a published version in place of `1.2.3` in the guides. The packages include the Rust core.
 
 ## Swift
 
-[Set up Swift Package Manager](docs/INSTALLATION.md#swift) for iOS or macOS on ARM64, or [build from source on Linux](bindings/swift/README.md#linux). [Run the example](bindings/swift/README.md#run-the-example) · [Swift Testing](bindings/swift/Tests/FileTests/PNGExample.swift)
+[Set up Swift Package Manager](docs/INSTALLATION.md#swift) for iOS or macOS on ARM64. [Run the example](bindings/swift/README.md#run-the-example) · [Swift Testing](bindings/swift/Tests/FileTests/PNGExample.swift)
 
 ```swift
 import WinkTransfer
@@ -35,12 +41,13 @@ val restored = WinkTransfer.restore(packet, newDirectory)
 
 ## Web
 
-[Set up WebAssembly](docs/INSTALLATION.md#web) in a dedicated worker with OPFS. [Run the example](bindings/wasm/README.md#run-the-example) · [browser test](bindings/wasm/example.worker.mjs)
+[Set up WebAssembly](docs/INSTALLATION.md#web) in a dedicated worker with OPFS. This example uses Vite. [Run the example](bindings/wasm/README.md#run-the-example) · [browser test](bindings/wasm/example.worker.mjs)
 
 ```js
-import { loadWinkTransfer, Media } from './index.mjs'
+import { loadWinkTransfer, Media } from '@trywink/transfer'
+import wasmUrl from '@trywink/transfer/wink_transfer.wasm?url'
 
-const transfer = await loadWinkTransfer(new URL('./wink_transfer.wasm', import.meta.url))
+const transfer = await loadWinkTransfer(wasmUrl)
 const packet = await transfer.compress(Media.png('capture.png'))
 const restored = await transfer.restore(packet)
 ```
@@ -58,10 +65,14 @@ Four examples from synthetic media on an Apple M3 Max. Packet sizes include the 
 
 Lossy conversion is opt-in. The two WAV rows use the same recording.
 
-[All benchmarks and methodology](docs/PERFORMANCE.md) · [Choosing an encoding](docs/CODECS.md)
+[All benchmarks and methodology](docs/PERFORMANCE.md) · [Choosing an encoding](docs/CODECS.md) · [Compatibility tests](conformance/README.md)
 
-## How it works
+## How does it work?
 
-The Swift, Kotlin and Web APIs wrap the same Rust core. Swift and Kotlin pass file paths to native Rust. On the web, a worker reads files from OPFS into WebAssembly memory. Rust selects a compatible encoding and uses the libraries below to build a packet that all three platforms can restore.
+Swift, Kotlin and Web call the same Rust core. It wraps the WebP and Brotli libraries, chooses an encoding the receiver supports and writes a [WNKT packet](src/WIRE.md) that all three platforms can restore.
 
-![Swift calls Rust through C, Kotlin through JNI and C, and Web through WebAssembly. Rust uses png, image-webp, brotli and crc32fast.](docs/assets/architecture.svg)
+For example, Wink can calculate the differences between neighboring pixels in a 16-bit RGBA PNG and pass them to Brotli for compression. By default, Wink keeps the original data if compression saves no space.
+
+If you opt into lossy conversion, the sending platform converts the file before Rust packs it.
+
+![Swift calls Rust through C, Kotlin through JNI and C, and a web worker through WebAssembly. The Rust core uses png, image-webp, brotli and crc32fast to pack and restore files.](docs/assets/architecture.svg)

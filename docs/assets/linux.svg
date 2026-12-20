@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="26" viewBox="0 0 72 26" role="img" aria-label="Linux">
+  <title>Linux</title>
+  <rect width="72" height="26" rx="8" fill="#25252f"/>
+  <circle cx="13" cy="13" r="4" fill="#f8cb75"/>
+  <text x="42" y="17" text-anchor="middle" font-family="Verdana, DejaVu Sans, sans-serif" font-size="12" font-weight="bold" fill="#fff6ef">Linux</text>
+</svg>

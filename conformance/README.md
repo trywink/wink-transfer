@@ -1,0 +1,36 @@
+# Media compatibility tests
+
+To integrate Wink Transfer, [install the release packages](../docs/INSTALLATION.md). The following checks are for maintainers. Only the test drivers need compiling when using release assets.
+
+Each sender packs 18 files or file pairs. Each receiver restores every sender’s packets. The suite compares decoded samples, dimensions, bit depth and alpha for transformed PNGs, and SHA-256 for byte-preserving paths including separate audio. It tests lossless transfer. Playback and optional lossy conversions need separate checks.
+
+| Environment | Coverage |
+| --- | --- |
+| macOS | Swift, Kotlin/JVM, Chrome, Firefox and Playwright WebKit |
+| iOS | ARM64 simulator |
+| Windows | Chrome, Firefox and Edge |
+| Linux | Chrome and Firefox |
+| Android | Manual ARM64 emulator or device check with the release AAR |
+
+[GitHub Actions](../.github/workflows/conformance.yml) exchanges packets across the first four rows before publication, using the candidate archives from the release build. WebKit coverage does not verify Safari. The matrix describes configured tests. Check the run for a given commit to see what passed.
+
+## Reproduce on Apple silicon
+
+Start from the repository root with Xcode, Python 3.12, FFmpeg with libx264 and libx265, and WebP tools installed. Download the [release assets](../docs/INSTALLATION.md) into `vendor/wink`.
+
+```sh
+export ROOT="$(mktemp -d)"
+python3 -m venv "$ROOT/env"
+source "$ROOT/env/bin/activate"
+pip install pypng==0.20220715.0
+python conformance/fixtures.py "$ROOT"
+export WINK_SWIFT_PACKAGE="$ROOT/swift"
+unzip -q vendor/wink/WinkTransfer-SwiftPM.zip -d "$WINK_SWIFT_PACKAGE"
+bash conformance/swift/run.sh "$ROOT" encode swift
+bash conformance/swift/run.sh "$ROOT" decode swift
+python conformance/verify.py "$ROOT" --senders swift
+```
+
+For cross-platform checks, run every encode before the first decode. Give each client a unique ID and pass all IDs after `--senders`. For iOS, prefix each Swift command with `WINK_SIMULATOR_UDID=<booted-device-id>` and use `ios` as its ID. See the [JVM and Android](kotlin/README.md) and [browser](web/README.md) drivers.
+
+Add `--stress` to fixture generation for WAV files around the 4 MiB block and 64 MiB streaming boundaries, plus 100 MB and 1 GiB. Allow disk space for a restored copy per sender and receiver pair. These files contain silence and measure correctness at size.

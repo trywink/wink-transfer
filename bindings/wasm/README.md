@@ -1,73 +1,71 @@
 # Wink Transfer for the web
 
-Use a dedicated module worker on HTTPS or localhost. Each input must already exist in the root of the origin private file system (OPFS). Close its writer before compressing it. Use separate files for video and audio.
+Use the [web release archive](https://github.com/trywink/wink-transfer/releases) for a standalone browser test or an app. Replace `1.2.3` below with the release version. Download the archive in your browser or with GitHub CLI.
+
+```sh
+gh release download 1.2.3 --repo trywink/wink-transfer --pattern wink-transfer-web-1.2.3.tgz
+```
 
 ## Run the example
 
-The [worker test](example.worker.mjs) generates a 512 × 256 PNG, compresses it, restores it and checks the media type, dimensions and every RGBA channel. It removes its OPFS files after the test. Use a recent Chrome browser and Python 3. Run either set of commands from the repository root.
-
-### With a prebuilt package
-
-Put the matching `wink-transfer-web-<version>.tgz` in your Downloads folder. Replace the example version with the one you downloaded.
+From the directory containing the archive, extract it and serve it locally with Python 3.
 
 ```sh
-version=0.1.0
-demo=$(mktemp -d)
-tar -xzf "$HOME/Downloads/wink-transfer-web-$version.tgz" --strip-components=1 -C "$demo"
-cp bindings/wasm/example.html bindings/wasm/example.worker.mjs "$demo/"
-python3 -m http.server 8080 --bind 127.0.0.1 --directory "$demo"
+mkdir -p wink
+tar -xzf wink-transfer-web-1.2.3.tgz --strip-components=1 -C wink
+python3 -m http.server 8080 --bind 127.0.0.1 --directory wink
 ```
 
-### From source
+Open [the test page](http://127.0.0.1:8080/example.html). The [worker](example.worker.mjs) generates a 512 × 256 PNG, compresses it, restores it, compares every pixel and removes its temporary files. **PASS · Pixels match** appears above the restored preview. **FAIL** shows the error. Reload to rerun or press Ctrl+C in the terminal to stop the server.
 
-Install Rust with rustup, then build the WebAssembly module.
+For automation, wait for `#status[data-result="pass"]` or `#status[data-result="fail"]` and assert that the result is `pass`.
+
+## Vite
+
+Install the downloaded archive in your Vite project.
 
 ```sh
-rustup target add wasm32-unknown-unknown
-cargo build --locked --release --target wasm32-unknown-unknown
-demo=$(mktemp -d)
-cp bindings/wasm/example.html bindings/wasm/example.worker.mjs "$demo/"
-cp bindings/wasm/index.mjs "$demo/"
-mkdir -p "$demo/internal"
-cp bindings/wasm/internal/wink.mjs "$demo/internal/"
-cp target/wasm32-unknown-unknown/release/wink_transfer.wasm "$demo/"
-python3 -m http.server 8080 --bind 127.0.0.1 --directory "$demo"
+npm install ./wink-transfer-web-1.2.3.tgz
 ```
 
-### Check the result
-
-Open [the test page](http://127.0.0.1:8080/example.html). **PASS · Pixels match** appears above the restored preview with the PNG and packet sizes. **FAIL** shows the error. Reload to rerun. Press Ctrl+C to stop the server.
-
-For browser automation, wait for `#status[data-result="pass"]` or `#status[data-result="fail"]` and assert that the result is `pass`.
-
-## Build and serve
-
-From the repository root, build the WebAssembly module and copy the runtime and TypeScript declarations into your app's static directory.
-
-```sh
-rustup target add wasm32-unknown-unknown
-cargo build --locked --release --target wasm32-unknown-unknown
-mkdir -p public/wink/internal
-cp bindings/wasm/index.mjs bindings/wasm/index.d.mts public/wink/
-cp bindings/wasm/internal/wink.mjs public/wink/internal/
-cp target/wasm32-unknown-unknown/release/wink_transfer.wasm public/wink/
-```
-
-Serve the modules as JavaScript and the binary as `application/wasm`. Import only `index.mjs` from your app. Keep the `internal/` subdirectory intact.
-
-## Compress and restore
-
-Place this worker beside `index.mjs`. The app supplies an existing OPFS file named `capture.png`.
+Wink Transfer uses a dedicated module worker on HTTPS or localhost. Before starting it, save `capture.png` in the root of the origin private file system (OPFS) and close its writer. Create `transfer.worker.js` beside your app entry point.
 
 ```js
-import { loadWinkTransfer, Media, MediaKind } from './index.mjs';
+import { loadWinkTransfer, Media, MediaKind } from '@trywink/transfer';
+import wasmUrl from '@trywink/transfer/wink_transfer.wasm?url';
 
-const transfer = await loadWinkTransfer(new URL('./wink_transfer.wasm', import.meta.url));
-const packet = await transfer.compress(Media.png('capture.png'));
-const restored = await transfer.restore(packet);
-if (restored.kind !== MediaKind.PNG) throw Error('Expected PNG');
-self.postMessage({ packet: packet.name, image: restored.input });
+async function run() {
+  const transfer = await loadWinkTransfer(wasmUrl);
+  const packet = await transfer.compress(Media.png('capture.png'));
+  const restored = await transfer.restore(packet);
+  if (restored.kind !== MediaKind.PNG) throw Error('Expected PNG');
+  self.postMessage({ packet: packet.name, image: restored.input });
+}
+
+run().catch(error => self.postMessage({ error: String(error) }));
 ```
+
+Start the worker from your entry point.
+
+```js
+const worker = new Worker(new URL('./transfer.worker.js', import.meta.url), { type: 'module' });
+worker.onmessage = ({ data }) => {
+  worker.terminate();
+  if (data.error) throw Error(data.error);
+  console.log(data.packet, data.image);
+};
+```
+
+## Static hosting
+
+Serve the extracted `wink/` directory from your site. Keep the `internal/` subdirectory intact. Serve `.mjs` as JavaScript and `.wasm` as `application/wasm`. Replace the two Vite imports in the worker above with these lines.
+
+```js
+import { loadWinkTransfer, Media, MediaKind } from '/wink/index.mjs';
+const wasmUrl = '/wink/wink_transfer.wasm';
+```
+
+## Compress and restore
 
 Use `TransferPacket.open('received.wnkt')` to reference a packet saved by another client. Opening wraps the filename. Restoration validates the packet. Await each operation before starting the next one on the same instance.
 
@@ -83,7 +81,7 @@ Use `TransferPacket.open('received.wnkt')` to reference a packet saved by anothe
 | AAC in M4A | `Media.audio('voice.m4a')` |
 | Prepared MP4 track with optional separate audio | `Media.video('clip.mp4', 'voice.m4a')` |
 
-Automatic selection is the default. Import `Codec` from `./index.mjs` to choose a codec or restrict selection to codecs supported by the receiver.
+Automatic selection is the default. Import `Codec` alongside `Media` to choose a codec or restrict selection to codecs supported by the receiver.
 
 ```js
 const packet = await transfer.compress(Media.png('capture.png'), {
@@ -92,7 +90,7 @@ const packet = await transfer.compress(Media.png('capture.png'), {
 });
 ```
 
-JPEG, HEIC, WebP, WAV and MOV preserve the entire file byte for byte. They support `AUTO`, `ORIGINAL` and `BROTLI9`. The WebP file factory differs from the `WEBP_LOSSLESS` transform for PNG. Explicit compression can fail with `WinkErrorCode.NO_GAIN` when it saves no space. See [codec selection](../../docs/CODECS.md) for details.
+JPEG, HEIC, WebP, WAV and MOV preserve the entire file byte for byte. They support `AUTO`, `ORIGINAL` and `BROTLI9`. The WebP file factory differs from the `WEBP_LOSSLESS` transform for PNG. Explicit compression can fail with `WinkErrorCode.NO_GAIN` when it saves no space.
 
 The caller owns all files. Remove generated files using `root.removeEntry(name)` after the last consumer finishes. Track `packet.name`, `restored.input` and any `restored.audio`. Obtain `root` with `await navigator.storage.getDirectory()`.
 
@@ -112,9 +110,3 @@ const jpeg = await transfer.restore(packet);
 Only `compressAsJpeg` requests lossy encoding. Supply a quality from 0 to 1 and an opaque, still JPEG, HEIC or WebP image. The browser decodes the image in memory and chooses the JPEG encoder settings. The restored file is the JPEG derivative. Keep the original if you need its pixels, metadata, color profile or additional frames. The output may be larger. Unsupported decoders (especially HEIC), missing worker canvas support and transparency cause errors. Ordinary `compress` never requests this conversion.
 
 For lossy audio or video, encode tracks externally and save the results in OPFS. Use `Media.audio('voice.m4a')` for AAC or `Media.video('clip.mp4', 'voice.m4a')` for separate video and audio tracks. Restore returns the prepared tracks. Your app handles muxing.
-
-## Verify
-
-Run `tsc --strict --exactOptionalPropertyTypes --noEmit --module nodenext --lib es2022,dom bindings/wasm/index.test.mts` from the repository root. For a browser round trip, serve `index.worker.mjs` alongside the runtime, start it as a module worker and post the absolute WASM URL as a string. It replies with `passed` on success and removes its test files.
-
-For the large-file test, serve `stream.worker.mjs` the same way on a fresh test origin with 300 MiB free. It checks the 64 MiB boundary, a compressed WAV payload, malformed packets, failed compression cleanup and separate video and audio tracks. It reports the WAV packet size and SHA-256 digest.

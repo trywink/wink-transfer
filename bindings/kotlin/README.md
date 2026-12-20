@@ -9,58 +9,45 @@ Use the same typed file API to compress and restore media on Android, macOS and 
 
 Both packages include the native Rust core. [Optional lossy conversion](#optional-lossy-conversion-on-desktop) requires the desktop JAR and FFmpeg.
 
-See [Gradle setup](../../docs/INSTALLATION.md#kotlin) for release downloads and local dependencies. Replace `0.1.0` below with your release version.
+Choose a [release](https://github.com/trywink/wink-transfer/releases) and replace the example version `1.2.3` with its version. For automatic downloads, add the matching [Ivy repository](../../docs/INSTALLATION.md#kotlin) to `settings.gradle.kts`. Add one dependency to your app module’s `build.gradle.kts`.
 
 ## Android
 
-Use the arm64-v8a AAR on Android API 24 or later. This artifact includes JNI and excludes the desktop FFmpeg adapter.
-
 ```kotlin
-repositories {
-    ivy {
-        url = uri("https://github.com/trywink/wink-transfer/releases/download/")
-        patternLayout { artifact("[revision]/[artifact]-[revision].[ext]") }
-        metadataSources { artifact() }
-        content { includeModule("dev.trywink", "wink-transfer-android") }
-    }
+dependencies {
+    implementation("dev.trywink:wink-transfer-android:1.2.3@aar")
 }
-dependencies { implementation("dev.trywink:wink-transfer-android:0.1.0@aar") }
 ```
 
-To build locally, set `ANDROID_NDK_HOME` to NDK r28c, install the `aarch64-linux-android` Rust target and run `./bindings/kotlin/android.sh`. Copy `target/android/wink-transfer.aar` to the module's `libs` directory and add `implementation(files("libs/wink-transfer.aar"))`.
+For a downloaded AAR, skip Ivy and use `implementation(files("libs/wink-transfer-android-1.2.3.aar"))` in the module instead.
 
-On Android, use files in an app-owned directory such as `context.cacheDir`. For a `content://` URI, copy the input to a local file before calling `compress`.
+Use files in an app-owned directory such as `context.cacheDir`. For a `content://` URI, copy the input to a local file before calling `compress`.
 
 ## Kotlin/JVM
 
-Pick a version and classifier listed in [GitHub Releases](https://github.com/trywink/wink-transfer/releases). The JAR includes JNI for a single platform and loads it from the JVM temporary directory. The directory must allow native code execution.
-
-In `build.gradle.kts`, replace the example version and classifier with your release and JVM architecture.
+Choose the classifier for your JVM architecture and OS. Available targets are `macos-arm64`, `macos-x86_64`, `linux-arm64` and `linux-x86_64`. On Linux, use glibc and a UTF-8 locale. The JVM temporary directory must allow execution of the bundled native library.
 
 ```kotlin
-repositories {
-    mavenCentral()
-    ivy {
-        url = uri("https://github.com/trywink/wink-transfer/releases/download/")
-        patternLayout { artifact("[revision]/[artifact]-[revision]-[classifier].[ext]") }
-        metadataSources { artifact() }
-        content { includeModule("dev.trywink", "wink-transfer") }
-    }
+dependencies {
+    implementation("dev.trywink:wink-transfer:1.2.3:macos-arm64@jar")
 }
-dependencies { implementation("dev.trywink:wink-transfer:0.1.0:macos-arm64@jar") }
 ```
 
-For a local JAR, use `implementation(files("libs/wink-transfer-0.1.0-macos-arm64.jar"))` instead.
+For a downloaded JAR, skip Ivy and use `implementation(files("libs/wink-transfer-1.2.3-macos-arm64.jar"))` instead.
 
 ## Run the example
 
-On macOS or Linux with JDK 21 and Gradle 8.14.3, run the [PNG round-trip test](example/src/test/kotlin/PngRoundTripTest.kt) against a packaged JAR for your platform. It checks the restored media type, dimensions and pixel color including alpha.
+With JDK 21 and Gradle 8.14.3, run the [PNG round-trip test](example/src/test/kotlin/PngRoundTripTest.kt) from the repository root. Gradle picks the release JAR for your JVM. The test checks the restored media type, dimensions and pixel color including alpha.
 
 ```sh
-gradle -p bindings/kotlin/example test -PwinkJar=/absolute/path/to/wink-transfer-0.1.0-macos-arm64.jar
+gradle -p bindings/kotlin/example test -PwinkVersion=1.2.3
 ```
 
-To build from source, install Kotlin 2.2.20, a C compiler and Rust with Cargo. Set `JAVA_HOME` and put `kotlinc` on your path. From the repository root, run `./bindings/kotlin/build.sh`, then `gradle -p bindings/kotlin/example test`.
+To use an already downloaded JAR, pass its absolute path instead.
+
+```sh
+gradle -p bindings/kotlin/example test -PwinkJar=/absolute/path/to/wink-transfer-1.2.3-macos-arm64.jar
+```
 
 ## Write and restore a packet
 

@@ -1,9 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="90" height="24" viewBox="0 0 90 24" role="img" aria-label="Web · WASM">
-  <title>Web · WASM</title>
-  <rect width="90" height="24" rx="6" fill="#25252F"/>
-  <path d="M39 0h45q6 0 6 6v12q0 6-6 6H39Z" fill="#405BBC"/>
-  <g fill="#FFF" font-family="Verdana, DejaVu Sans, sans-serif" font-size="11" text-anchor="middle">
-    <text x="19.5" y="16">Web</text>
-    <text x="64.5" y="16" font-weight="bold">WASM</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="66" height="26" viewBox="0 0 66 26" role="img" aria-label="Web">
+  <title>Web</title>
+  <rect width="66" height="26" rx="8" fill="#25252f"/>
+  <circle cx="13" cy="13" r="4" fill="#90bcff"/>
+  <text x="39" y="17" text-anchor="middle" font-family="Verdana, DejaVu Sans, sans-serif" font-size="12" font-weight="bold" fill="#fff6ef">Web</text>
 </svg>

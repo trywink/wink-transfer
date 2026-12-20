@@ -13,7 +13,7 @@ The direct URLs below require publicly accessible release assets.
 
 ## Swift
 
-For Linux, [build the Swift package from source](../bindings/swift/README.md#linux). The prebuilt package supports iOS 13+, the iOS simulator and macOS 11+, all on ARM64. In Xcode, add `https://github.com/trywink/wink-transfer.git` as a package dependency, select **Exact Version** and link **WinkTransfer** to your app target. SwiftPM verifies the XCFramework using the checksum in the tagged manifest.
+The prebuilt package supports iOS 13+, the iOS simulator and macOS 11+, all on ARM64. In Xcode, add `https://github.com/trywink/wink-transfer.git` as a package dependency, select **Exact Version** and link **WinkTransfer** to your app target. SwiftPM verifies the XCFramework using the checksum in the tagged manifest.
 
 For Swift tools 5.9+ projects, add these entries to `Package.swift`.
 
@@ -113,4 +113,9 @@ mkdir -p public/wink
 tar -xzf vendor/wink/wink-transfer-web-1.2.3.tgz -C public/wink --strip-components=1
 ```
 
-Place the worker beside `index.mjs` and use the [relative imports in the Web example](../README.md#web).
+For a worker in the same folder, replace the Vite imports with these two lines.
+
+```js
+import { loadWinkTransfer, Media } from './index.mjs'
+const wasmUrl = new URL('./wink_transfer.wasm', import.meta.url)
+```

@@ -1,56 +1,42 @@
 # Swift Package Manager
 
-The Swift package lives in `bindings/swift`. Use the same typed file API on macOS, iOS and Linux.
+Use the prebuilt **WinkTransfer** library on ARM64 Macs running macOS 11+, iOS 13+ and the ARM64 iOS simulator. On Linux, use the [prebuilt JVM package](../kotlin/README.md#kotlinjvm). [Swift on Linux](LINUX.md) is source-only.
 
 ## macOS and iOS
 
-Targets arm64 on macOS 11+, iOS 13+ and the iOS simulator. On Apple silicon with Xcode, Swift 5.9+ and Rust, run from the repository root.
+The examples use `1.2.3` as a placeholder. Replace it with a [published release](https://github.com/trywink/wink-transfer/releases).
 
-```sh
-rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
-./bindings/swift/build-xcframework.sh
-swift test --package-path bindings/swift -j 2
-```
-
-In Xcode, add `bindings/swift` as a local package and select **WinkTransfer**. For a Swift package next to this checkout, add these entries to its manifest.
+In Xcode, add `https://github.com/trywink/wink-transfer.git`, choose **Exact Version** and link **WinkTransfer** to your app. For Swift tools 5.9+, use these entries in `Package.swift`.
 
 ```swift
 // Package dependencies
-.package(name: "WinkTransfer", path: "../wink-transfer/bindings/swift")
+.package(url: "https://github.com/trywink/wink-transfer.git", exact: "1.2.3")
 
-// Target dependencies
-.product(name: "WinkTransfer", package: "WinkTransfer")
+// App target dependencies
+.product(name: "WinkTransfer", package: "wink-transfer")
 ```
 
-## Linux
+SwiftPM downloads the matching [XCFramework](https://github.com/trywink/wink-transfer/releases/download/1.2.3/CWinkTransfer.xcframework.zip) and verifies its checksum. This requires publicly accessible release assets.
 
-The source package links the Rust library through its C interface. The release XCFramework and the optional ImageIO and AVFoundation conversions are specific to Apple platforms. Tested with Swift 6.4 on Linux ARM64.
+### Local package
 
-From the repository root, build the shared library and run the file and bridge tests.
+For private repositories or offline builds, download [WinkTransfer-SwiftPM.zip](https://github.com/trywink/wink-transfer/releases/download/1.2.3/WinkTransfer-SwiftPM.zip) with the authenticated GitHub CLI. Run these commands from the app project root.
 
 ```sh
-CARGO_TARGET_DIR="$PWD/target-linux" cargo build --locked --release
-lib="$PWD/target-linux/release"
-export LD_LIBRARY_PATH="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-swift test --package-path bindings/swift -Xlinker "-L$lib"
+gh release download 1.2.3 --repo trywink/wink-transfer --pattern WinkTransfer-SwiftPM.zip --dir vendor
+unzip vendor/WinkTransfer-SwiftPM.zip -d vendor/WinkTransfer
 ```
 
-For a local SwiftPM dependency, use the same path and product shown above. Pass the library search path when building your app and make `libwink_transfer.so` available at runtime.
+In Xcode, choose **Add Local** and select `vendor/WinkTransfer`. In a SwiftPM project use `.package(path: "vendor/WinkTransfer")` and `.product(name: "WinkTransfer", package: "WinkTransfer")`.
 
 ## Run the example
 
 The [Swift Testing example](Tests/FileTests/PNGExample.swift) checks that the packet is smaller for [this PNG](Tests/FileTests/Stripes.png) and that every restored pixel matches. Use Xcode 16+ on Apple silicon.
 
-With the [prebuilt Swift package](../../docs/INSTALLATION.md#swift), run the test from your project root.
+After extracting the [local package](#local-package), run the test from your project root.
 
 ```sh
 swift test --package-path vendor/WinkTransfer --filter pngRoundTrip
-```
-
-From a source checkout, build the XCFramework above and run the same test.
-
-```sh
-swift test --package-path bindings/swift --filter pngRoundTrip
 ```
 
 ## Transfer a PNG

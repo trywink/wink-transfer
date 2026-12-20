@@ -1,0 +1,96 @@
+"""Generate offline media on macOS, validate with FFmpeg before distribution."""
+from pathlib import Path
+import argparse
+import subprocess
+import wave
+import png
+
+
+def run(*args):
+    subprocess.run(args, cwd=folder, check=True)
+
+
+def ff(*args):
+    run('ffmpeg', '-nostdin', '-v', 'error', '-xerror', *args)
+
+
+def add(name, kind, file, audio='-'):
+    cases.append((name, kind, file, audio))
+
+
+def charts():
+    for name, depth, alpha in [('rgb', 8, False), ('alpha', 8, True), ('deep', 16, True)]:
+        def rows():
+            for y in range(256):
+                row = []
+                for x in range(512):
+                    pixel = [x % 256, y, (x + y) % 256]
+                    if alpha:
+                        pixel.append(x % 256)
+                    row.extend(value * 257 if depth == 16 else value for value in pixel)
+                yield row
+        file = name + '.png'
+        with (folder / file).open('wb') as out:
+            png.Writer(512, 256, greyscale=False, alpha=alpha, bitdepth=depth).write(out, rows())
+        add(name, 'png', file)
+    run('sips', '-s', 'format', 'heic', 'rgb.png', '--out', 'photo.heic')
+    run('sips', '-s', 'format', 'png', 'photo.heic', '--out', 'profile.png')
+    ff('-i', 'rgb.png', '-frames:v', '1', 'photo.jpg')
+    run('cwebp', '-quiet', 'rgb.png', '-o', 'photo.webp')
+    for kind, file in [('png','profile.png'), ('jpeg','photo.jpg'), ('heic','photo.heic'), ('webp','photo.webp')]:
+        add('photo-' + kind, kind, file)
+
+
+def clips():
+    ff('-f','lavfi','-i','sine=frequency=523:sample_rate=48000:duration=2','tone.wav')
+    ff('-i','tone.wav','-c:a','aac','tone.m4a')
+    add('mono','wav','tone.wav')
+    add('aac','audio','tone.m4a')
+    for codec, encoder in [('h264','libx264'), ('hevc','libx265')]:
+        video = codec + '.mp4'
+        options = ['-tag:v','hvc1','-x265-params','pools=2:log-level=error'] if codec == 'hevc' else []
+        ff('-f','lavfi','-i','testsrc2=size=480x270:rate=24:duration=2',
+           '-c:v',encoder,'-threads','2','-pix_fmt','yuv420p',*options,video)
+        add(codec,'video',video)
+        add(codec+'-split','video',video,'tone.m4a')
+        for ext, kind in [('mov','mov'),('mp4','video')]:
+            file = codec+'-sound.'+ext
+            ff('-i',video,'-i','tone.m4a','-c','copy',file)
+            add(codec+'-'+ext,kind,file)
+
+
+def stereo(size):
+    file = f'stereo-{size}.wav'
+    with wave.open(str(folder / file), 'wb') as wav:
+        wav.setparams((2, 2, 48000, 0, 'NONE', 'NONE'))
+        block = bytes(65536)
+        left = size - 44
+        while left:
+            data = block[:left]
+            wav.writeframesraw(data)
+            left -= len(data)
+    if (folder / file).stat().st_size != size:
+        raise ValueError(file)
+    add(f'wav-{size}', 'wav', file)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('root', type=Path)
+    parser.add_argument('--stress', action='store_true')
+    args = parser.parse_args()
+    folder = args.root.resolve() / 'input'
+    folder.mkdir(exist_ok=True, parents=True)
+    if any(folder.iterdir()):
+        parser.error('use an empty input directory')
+    cases = []
+    charts()
+    clips()
+    stereo(10_000_000)
+    if args.stress:
+        for size in [4*2**20-4,4*2**20,4*2**20+4,64*2**20-4,64*2**20,64*2**20+4,100_000_000,2**30]:
+            stereo(size)
+    for file in sorted(folder.iterdir()):
+        ff('-i',file.name,'-map','0:v?','-map','0:a?','-f','null','-')
+    (folder / 'cases.tsv').write_text(''.join('\t'.join(row)+'\n' for row in cases))
+    print(len(cases), 'verified media cases')

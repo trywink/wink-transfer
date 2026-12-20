@@ -1,66 +1,88 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720" fill="#191923" role="img" aria-labelledby="title description">
-  <title id="title">How Wink Transfer works</title>
-  <desc id="description">Swift uses the C ABI, Kotlin uses JNI and the C ABI, and JavaScript uses WebAssembly. The shared Rust core selects an encoding, applies transforms and builds or restores packets using png, image-webp, brotli and crc32fast. Lossy conversion is optional and happens in the platform adapter.</desc>
+  <title id="title">How does Wink Transfer work?</title>
+  <desc id="description">Swift calls the Rust core through C, Kotlin through JNI and C, and a web worker through WebAssembly. Optional lossy conversion uses ImageIO or AVFoundation on Apple platforms, FFmpeg on the desktop JVM, or Canvas in a browser. Rust selects a compatible codec, prepares the data, and writes or verifies WNKT packets. It calls the png, image-webp, brotli and crc32fast libraries.</desc>
   <defs>
     <style>
       text {font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; text-anchor:middle}
-      .label {font-size:15px; font-weight:700; letter-spacing:2px}
-      .name {font-size:25px; font-weight:700}
+      .label {font-size:16px; font-weight:700; letter-spacing:2px}
+      .name {font-size:26px; font-weight:700}
       .detail {font-size:18px; fill:#50505f}
-      .small {font-size:17px}
+      .optional {font-size:16px; fill:#823059; font-weight:600}
       .card {fill:#fff; stroke:#ded9d6; stroke-width:1.6}
       .line {stroke:#5f5966; stroke-width:2; fill:none}
     </style>
   </defs>
   <rect width="1000" height="720" rx="26" fill="#fff6ef"/>
-  <text x="500" y="41" class="label">COMPRESS AND RESTORE</text>
+  <text x="500" y="41" class="label">PLATFORM BINDINGS</text>
   <g class="card">
-    <rect x="34" y="65" width="296" height="108" rx="16"/>
-    <rect x="352" y="65" width="296" height="108" rx="16"/>
-    <rect x="670" y="65" width="296" height="108" rx="16"/>
+    <rect x="34" y="63" width="296" height="182" rx="16"/>
+    <rect x="352" y="63" width="296" height="182" rx="16"/>
+    <rect x="670" y="63" width="296" height="182" rx="16"/>
   </g>
   <g class="name">
-    <text x="182" y="103">Swift</text>
-    <text x="500" y="103">Kotlin</text>
-    <text x="818" y="103">Web</text>
+    <text x="182" y="104">Swift</text>
+    <text x="500" y="104">Kotlin</text>
+    <text x="818" y="104">Web</text>
   </g>
   <g class="detail">
-    <text x="182" y="133">File URL</text><text x="182" y="156" class="small">Swift wrapper → C ABI</text>
-    <text x="500" y="133">File path</text><text x="500" y="156" class="small">Kotlin wrapper → JNI → C ABI</text>
-    <text x="818" y="133">OPFS file name</text><text x="818" y="156" class="small">JS worker → WebAssembly</text>
+    <text x="182" y="134">File URL → C ABI</text>
+    <text x="500" y="134">File path → JNI → C ABI</text>
+    <text x="818" y="134">OPFS → Worker → WASM</text>
+  </g>
+  <g fill="#fff0f6">
+    <rect x="47" y="154" width="270" height="78" rx="10"/>
+    <rect x="365" y="154" width="270" height="78" rx="10"/>
+    <rect x="683" y="154" width="270" height="78" rx="10"/>
+  </g>
+  <g class="optional">
+    <text x="182" y="184">Opt-in · iOS and macOS</text>
+    <text x="500" y="184">Opt-in · Desktop JVM</text>
+    <text x="818" y="184">Opt-in · Browser</text>
+  </g>
+  <g font-size="18">
+    <text x="182" y="213">ImageIO / AVFoundation</text>
+    <text x="500" y="213">FFmpeg</text>
+    <text x="818" y="213">Canvas (JPEG)</text>
   </g>
   <g class="line" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M182 181V220M176 187l6-6 6 6M176 214l6 6 6-6"/><path d="M500 181V220M494 187l6-6 6 6M494 214l6 6 6-6"/><path d="M818 181V220M812 187l6-6 6 6M812 214l6 6 6-6"/>
+    <path d="M182 253V294M176 259l6-6 6 6M176 288l6 6 6-6"/>
+    <path d="M500 253V294M494 259l6-6 6 6M494 288l6 6 6-6"/>
+    <path d="M818 253V294M812 259l6-6 6 6M812 288l6 6 6-6"/>
   </g>
-  <rect x="34" y="228" width="932" height="196" rx="21" fill="#191923"/>
-  <text x="500" y="281" font-size="36" font-weight="700" fill="#ff83b5">Shared Rust core</text>
-  <path d="M344 301V398M656 301V398" stroke="#484753" stroke-width="1.5"/>
-  <g fill="#FFF6EF" font-size="21" font-weight="600">
-    <text x="189" y="328" fill="#FFF6EF">Choose encoding</text>
-    <text x="500" y="328" fill="#FFF6EF">Compress</text>
-    <text x="811" y="328" fill="#FFF6EF">Pack and restore</text>
+  <rect x="34" y="302" width="932" height="198" rx="21" fill="#191923"/>
+  <text x="500" y="353" font-size="36" font-weight="700" fill="#ff83b5">Shared Rust core</text>
+  <path d="M344 374V473M656 374V473" stroke="#484753" stroke-width="1.5"/>
+  <g fill="#fff6ef" font-size="22" font-weight="600">
+    <text x="189" y="402">Choose a codec</text>
+    <text x="500" y="402">Prepare the data</text>
+    <text x="811" y="402">Pack and restore</text>
   </g>
-  <g>
-    <text x="189" y="359" font-size="17" fill="#CFCEDA">Check format, codec</text><text x="189" y="383" font-size="17" fill="#CFCEDA">and receiver support</text>
-    <text x="500" y="359" font-size="17" fill="#CFCEDA">Prepare pixels or bytes</text><text x="500" y="383" font-size="17" fill="#CFCEDA">and compare sizes</text>
-    <text x="811" y="359" font-size="17" fill="#CFCEDA">Build packets and verify</text><text x="811" y="383" font-size="17" fill="#CFCEDA">each packet checksum</text>
+  <g fill="#cfceda" font-size="18">
+    <text x="189" y="433">Check the file type and</text>
+    <text x="189" y="458">what the receiver supports</text>
+    <text x="500" y="433">Compute pixel differences</text>
+    <text x="500" y="458">for 16-bit RGBA PNGs</text>
+    <text x="811" y="433">Write WNKT packets</text>
+    <text x="811" y="458">and verify checksums</text>
   </g>
-  <path class="line" d="M500 424V450M145 475V450H855V475M382 450V475M618 450V475"/>
+  <path class="line" d="M500 500V523M500 560V574M145 593V574H855V593M382 574V593M618 574V593"/>
+  <text x="500" y="548" class="label">THIRD-PARTY RUST LIBRARIES</text>
   <g class="card">
-    <rect x="34" y="475" width="222" height="93" rx="14"/>
-    <rect x="271" y="475" width="222" height="93" rx="14"/>
-    <rect x="507" y="475" width="222" height="93" rx="14"/>
-    <rect x="744" y="475" width="222" height="93" rx="14"/>
+    <rect x="34" y="593" width="222" height="93" rx="14"/>
+    <rect x="271" y="593" width="222" height="93" rx="14"/>
+    <rect x="507" y="593" width="222" height="93" rx="14"/>
+    <rect x="744" y="593" width="222" height="93" rx="14"/>
   </g>
   <g font-size="21" font-weight="700">
-    <text x="145" y="512">png</text><text x="382" y="512">image-webp</text>
-    <text x="618" y="512">brotli</text><text x="855" y="512">crc32fast</text>
+    <text x="145" y="630">png</text>
+    <text x="382" y="630">image-webp</text>
+    <text x="618" y="630">brotli</text>
+    <text x="855" y="630">crc32fast</text>
   </g>
   <g class="detail">
-    <text x="145" y="542">Read / write PNG</text><text x="382" y="542">Lossless WebP</text>
-    <text x="618" y="542">Compress bytes</text><text x="855" y="542">Check integrity</text>
+    <text x="145" y="660">Read and write PNG</text>
+    <text x="382" y="660">Lossless WebP</text>
+    <text x="618" y="660">Compress bytes</text>
+    <text x="855" y="660">Compute CRC32</text>
   </g>
-  <path d="M34 603H966" stroke="#dfd5d1" stroke-width="1.5"/>
-  <text x="500" y="640" class="label">OPTIONAL CONVERSION IN THE WRAPPER BEFORE RUST</text>
-  <text x="500" y="678" class="detail">Swift · ImageIO / AVFoundation   ·   Desktop JVM · FFmpeg   ·   Web · Canvas (JPEG)</text>
 </svg>

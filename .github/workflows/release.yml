@@ -110,8 +110,14 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  conformance:
+    needs: build
+    uses: ./.github/workflows/conformance.yml
+    with:
+      release: true
+
   publish:
-    needs: [version, build]
+    needs: [version, build, conformance]
     runs-on: macos-15
     timeout-minutes: 15
     permissions:
