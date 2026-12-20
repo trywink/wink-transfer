@@ -1,6 +1,6 @@
 # Media compatibility tests
 
-To integrate Wink Transfer, [install the release packages](../docs/INSTALLATION.md). The following checks are for maintainers. Only the test drivers need compiling when using release assets.
+To integrate Wink Transfer, [install the release packages](../docs/INSTALLATION.md). Only the test drivers need compiling when using release assets.
 
 Each sender packs 18 files or file pairs. Each receiver restores every sender’s packets. The suite compares decoded samples, dimensions, bit depth and alpha for transformed PNGs, and SHA-256 for byte-preserving paths including separate audio. It tests lossless transfer. Playback and optional lossy conversions need separate checks.
 
@@ -16,7 +16,7 @@ Each sender packs 18 files or file pairs. Each receiver restores every sender’
 
 ## Reproduce on Apple silicon
 
-Start from the repository root with Xcode, Python 3.12, FFmpeg with libx264 and libx265, and WebP tools installed. Download the [release assets](../docs/INSTALLATION.md) into `vendor/wink`.
+Start from the repository root with Xcode, Python 3.12, FFmpeg with libx264 and libx265, and WebP tools installed. Replace `1.2.3` with a [release version](https://github.com/trywink/wink-transfer/releases).
 
 ```sh
 export ROOT="$(mktemp -d)"
@@ -25,7 +25,8 @@ source "$ROOT/env/bin/activate"
 pip install pypng==0.20220715.0
 python conformance/fixtures.py "$ROOT"
 export WINK_SWIFT_PACKAGE="$ROOT/swift"
-unzip -q vendor/wink/WinkTransfer-SwiftPM.zip -d "$WINK_SWIFT_PACKAGE"
+curl -fL https://github.com/trywink/wink-transfer/releases/download/1.2.3/WinkTransfer-SwiftPM.zip -o "$ROOT/swift.zip"
+unzip -q "$ROOT/swift.zip" -d "$WINK_SWIFT_PACKAGE"
 bash conformance/swift/run.sh "$ROOT" encode swift
 bash conformance/swift/run.sh "$ROOT" decode swift
 python conformance/verify.py "$ROOT" --senders swift

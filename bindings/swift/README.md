@@ -16,27 +16,16 @@ In Xcode, add `https://github.com/trywink/wink-transfer.git`, choose **Exact Ver
 .product(name: "WinkTransfer", package: "wink-transfer")
 ```
 
-SwiftPM downloads the matching [XCFramework](https://github.com/trywink/wink-transfer/releases/download/1.2.3/CWinkTransfer.xcframework.zip) and verifies its checksum. This requires publicly accessible release assets.
-
-### Local package
-
-For private repositories or offline builds, download [WinkTransfer-SwiftPM.zip](https://github.com/trywink/wink-transfer/releases/download/1.2.3/WinkTransfer-SwiftPM.zip) with the authenticated GitHub CLI. Run these commands from the app project root.
-
-```sh
-gh release download 1.2.3 --repo trywink/wink-transfer --pattern WinkTransfer-SwiftPM.zip --dir vendor
-unzip vendor/WinkTransfer-SwiftPM.zip -d vendor/WinkTransfer
-```
-
-In Xcode, choose **Add Local** and select `vendor/WinkTransfer`. In a SwiftPM project use `.package(path: "vendor/WinkTransfer")` and `.product(name: "WinkTransfer", package: "WinkTransfer")`.
+SwiftPM downloads the matching XCFramework and verifies its checksum.
 
 ## Run the example
 
-The [Swift Testing example](Tests/FileTests/PNGExample.swift) checks that the packet is smaller for [this PNG](Tests/FileTests/Stripes.png) and that every restored pixel matches. Use Xcode 16+ on Apple silicon.
-
-After extracting the [local package](#local-package), run the test from your project root.
+The [Swift Testing example](Tests/FileTests/PNGExample.swift) checks that the packet is smaller for [this PNG](Tests/FileTests/Stripes.png) and that every restored pixel matches. Use Xcode 16+ on Apple silicon. Download the standalone package with its bundled test into a fresh directory.
 
 ```sh
-swift test --package-path vendor/WinkTransfer --filter pngRoundTrip
+curl -fLO https://github.com/trywink/wink-transfer/releases/download/1.2.3/WinkTransfer-SwiftPM.zip
+unzip WinkTransfer-SwiftPM.zip -d WinkTransfer
+swift test --package-path WinkTransfer --filter pngRoundTrip
 ```
 
 ## Transfer a PNG

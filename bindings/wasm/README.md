@@ -1,9 +1,9 @@
 # Wink Transfer for the web
 
-Use the [web release archive](https://github.com/trywink/wink-transfer/releases) for a standalone browser test or an app. Replace `1.2.3` below with the release version. Download the archive in your browser or with GitHub CLI.
+Use the [web release archive](https://github.com/trywink/wink-transfer/releases) for a standalone browser test or an app. Replace `1.2.3` below with the release version. Download the archive to run the example.
 
 ```sh
-gh release download 1.2.3 --repo trywink/wink-transfer --pattern wink-transfer-web-1.2.3.tgz
+curl -fLO https://github.com/trywink/wink-transfer/releases/download/1.2.3/wink-transfer-web-1.2.3.tgz
 ```
 
 ## Run the example
@@ -22,10 +22,10 @@ For automation, wait for `#status[data-result="pass"]` or `#status[data-result="
 
 ## Vite
 
-Install the downloaded archive in your Vite project.
+Install the release directly in your Vite project.
 
 ```sh
-npm install ./wink-transfer-web-1.2.3.tgz
+npm install https://github.com/trywink/wink-transfer/releases/download/1.2.3/wink-transfer-web-1.2.3.tgz
 ```
 
 Wink Transfer uses a dedicated module worker on HTTPS or localhost. Before starting it, save `capture.png` in the root of the origin private file system (OPFS) and close its writer. Create `transfer.worker.js` beside your app entry point.

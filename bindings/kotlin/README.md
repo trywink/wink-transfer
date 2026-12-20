@@ -19,8 +19,6 @@ dependencies {
 }
 ```
 
-For a downloaded AAR, skip Ivy and use `implementation(files("libs/wink-transfer-android-1.2.3.aar"))` in the module instead.
-
 Use files in an app-owned directory such as `context.cacheDir`. For a `content://` URI, copy the input to a local file before calling `compress`.
 
 ## Kotlin/JVM
@@ -33,20 +31,12 @@ dependencies {
 }
 ```
 
-For a downloaded JAR, skip Ivy and use `implementation(files("libs/wink-transfer-1.2.3-macos-arm64.jar"))` instead.
-
 ## Run the example
 
 With JDK 21 and Gradle 8.14.3, run the [PNG round-trip test](example/src/test/kotlin/PngRoundTripTest.kt) from the repository root. Gradle picks the release JAR for your JVM. The test checks the restored media type, dimensions and pixel color including alpha.
 
 ```sh
 gradle -p bindings/kotlin/example test -PwinkVersion=1.2.3
-```
-
-To use an already downloaded JAR, pass its absolute path instead.
-
-```sh
-gradle -p bindings/kotlin/example test -PwinkJar=/absolute/path/to/wink-transfer-1.2.3-macos-arm64.jar
 ```
 
 ## Write and restore a packet
