@@ -1,6 +1,8 @@
 # Choosing an encoding
 
-**Default** selects a lossless encoding based on the input format and receiver capabilities. Omit `codec` or pass Swift `.default`, Kotlin `Codec.Default` or Web `Codec.DEFAULT`.
+## Default Encoding
+
+The default strategy selects a lossless encoding based on the input format and receiver capabilities. Omit `codec` or pass Swift `.default`, Kotlin `Codec.Default` or Web `Codec.DEFAULT`.
 
 - **Images** — Eligible RGB8 and RGBA8 PNGs use lossless WebP. Eligible RGBA16 PNGs use pixel differences followed by Brotli 6. JPEG, HEIC and WebP files use Brotli 9.
 - **Audio** — WAV and M4A use Brotli 9.
@@ -10,9 +12,11 @@ PNG transforms preserve pixel values and bit depth. The restored PNG can have di
 
 The default strategy compares payload sizes before adding headers. It keeps the input unchanged when a transform is ineligible or saves no space. For streamed files it makes this decision per block. If you restrict receiver capabilities, allow uncompressed packets for this fallback.
 
-**Uncompressed** keeps the file bytes intact and adds a [WNKT header](../src/WIRE.md). The header identifies the packet version, media type, encoding and file lengths. A CRC32 checksum helps detect accidental corruption. Inputs up to 64 MiB use a 36-byte header. Larger inputs use a stream header and a header per block.
+## Uncompressed Encoding
 
-[Measured savings](PERFORMANCE.md) use synthetic inputs of about 10 MB and include packet overhead. Lossless figures come from the shared core. Lossy figures apply only to the tested encoder and settings.
+Use Swift `.uncompressed`, Kotlin `Codec.Uncompressed` or Web `Codec.UNCOMPRESSED` to skip compression. The file bytes stay intact.
+
+The [WNKT header](../src/WIRE.md) records the packet version, media type, encoding and file lengths. A CRC32 checksum helps detect accidental corruption. Inputs up to 64 MiB use a 36-byte header. Larger inputs use a stream header and a header per block.
 
 ## Optional conversion
 
@@ -28,6 +32,8 @@ Each client can request JPEG from JPEG, HEIC or WebP, AAC in M4A from WAV, and H
 Check `jpeg`, `aac`, `h264` and `hevc` before offering a conversion. These flags describe encoder support. Source decoding, tracks, resolution and playback on the receiving device can still vary. The default lossless path works without those encoders.
 
 ## Measured examples
+
+[Measured savings](PERFORMANCE.md) use synthetic inputs of about 10 MB and include packet overhead. Lossless figures come from the shared core. Lossy figures apply only to the tested encoder and settings.
 
 | Media | Input | Encoding → restored format | Lossy? | Measured savings |
 | --- | --- | --- | --- | ---: |

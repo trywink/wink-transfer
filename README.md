@@ -14,7 +14,7 @@ Pack on one platform. Restore on another.</p>
 
 [Install prebuilt packages](docs/INSTALLATION.md) · [GitHub Releases](https://github.com/trywink/wink-transfer/releases)
 
-The examples use [default compression](docs/CODECS.md). It selects a lossless encoding for each file.
+The examples use [default compression](docs/CODECS.md#default-encoding). It selects a lossless encoding for each file.
 
 ## Swift
 
@@ -73,6 +73,6 @@ Swift and Kotlin call native Rust through a C interface. Kotlin reaches it throu
 
 For example, to send an eligible 16-bit RGBA PNG from iOS to Android, Rust uses `png` to read the pixels, computes the difference from the previous pixel in each color and alpha channel and passes them to `brotli`. Your app sends the [WNKT packet](src/WIRE.md). On Android, Rust verifies the checksum and reverses the transform to restore the PNG.
 
-Above 64 MiB, native Rust or the browser worker splits the input into 4 MiB blocks. Rust processes each block. [Lossy conversion](docs/CODECS.md) is optional and happens on the sender before packing.
+Above 64 MiB, native Rust or the browser worker splits the input into 4 MiB blocks. Rust processes each block. [Lossy conversion](docs/CODECS.md#optional-conversion) is optional and happens on the sender before packing.
 
 ![Platform call paths from Swift, Kotlin and Web through Rust, its codec libraries and the receiving app.](docs/assets/architecture.svg)
