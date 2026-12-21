@@ -9,7 +9,7 @@ Every input exceeds **10 MB**. The [default strategy](CODECS.md#default-encoding
 | PNG · RGB8 | 14.301 | 10.849 | 24.14% | 72.6 | 376.0 |
 | PNG · RGBA8 | 11.475 | 8.985 | 21.70% | 65.7 | 485.8 |
 | PNG · RGBA16 | 10.938 | 9.788 | 10.52% | 392.0 | 615.0 |
-| JPEG | 13.992 | 13.992 | No savings | 96.3 | 3.7 |
+| JPEG | 13.994 | 13.994 | No savings | 96.3 | 3.7 |
 | HEIC | 13.165 | 13.165 | No savings | 88.3 | 3.3 |
 | WebP | 13.325 | 13.325 | No savings | 89.5 | 3.4 |
 
@@ -34,6 +34,10 @@ MP4 video stays intact. With a separate M4A track, only the audio is eligible fo
 
 ## How we measured
 
-Each time is the median of five runs after one warm-up, including file I/O. We verified decoded pixels and bit depth for PNG and exact bytes for other files, including separate audio. The [benchmark](../examples/benchmark.rs) generates synthetic inputs. Results vary with content and hardware.
+The [Rust benchmark](../examples/benchmark.rs) measures lossless file transfers on synthetic inputs. It never converts WAV to AAC or re-encodes video. PNG restore includes writing a new PNG from the decoded pixels.
+
+Each time is the median of five runs after one warm-up, including file I/O. We verified decoded pixels and bit depth for PNG and exact bytes for other files, including separate audio. Results vary with content, hardware and compiler settings. The distributed packages prioritize binary size.
+
+To reproduce on macOS, install the Samantha voice, FFmpeg with libx264 and cwebp with TIFF support. Run `cargo run --locked --release --features simd --example benchmark` from the repository root.
 
 1 MB = 1,000,000 bytes. Savings use exact byte counts before rounding. When the input stays intact, the 36-byte header is too small to show at this precision.
