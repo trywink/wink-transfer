@@ -77,7 +77,9 @@ Every packet starts with a WNKT header, including packets created after an optio
 
 [Packet layout and field definitions](../src/WIRE.md)
 
-## Swift · iOS and macOS
+## Examples by Platform
+
+### Swift · iOS and macOS
 
 [Check Swift encoders](../bindings/swift/README.md#opt-in-to-lossy-conversion)
 
@@ -88,7 +90,7 @@ let packet = try WinkTransfer.compress(.png(imageURL), to: packetURL, codec: .we
 let image = try WinkTransfer.restore(packet, to: newDirectoryURL)
 ```
 
-## Kotlin · Android, macOS and Linux
+### Kotlin · Android, macOS and Linux
 
 [Check Android encoders](../bindings/kotlin/README.md#optional-lossy-conversion-on-android) · [Check JVM encoders](../bindings/kotlin/README.md#optional-lossy-conversion-on-desktop)
 
@@ -101,7 +103,7 @@ val packet = WinkTransfer.compress(Media.Png(imageFile), packetFile, codec = Cod
 val image = WinkTransfer.restore(packet, newDirectory)
 ```
 
-## Web · JavaScript and TypeScript
+### Web · JavaScript and TypeScript
 
 [Check browser encoders](../bindings/wasm/README.md#opt-in-to-a-lossy-conversion)
 
