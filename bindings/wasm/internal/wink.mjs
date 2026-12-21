@@ -3,10 +3,12 @@ export const Kind = Object.freeze({ RAW: 0, PNG: 1, AUDIO: 2, VIDEO: 3, JPEG: 4,
 export const Codec = Object.freeze({
   DEFAULT: 'default', UNCOMPRESSED: 'uncompressed', WEBP_LOSSLESS: 'webpLossless',
   DELTA_BROTLI6: 'deltaBrotli6', BROTLI9: 'brotli9',
+  PNG_EXACT: 'pngExact', DELTA_PCM: 'deltaPcm',
 });
 const selectors = new Map([
   [Codec.DEFAULT, 0], [Codec.UNCOMPRESSED, 1], [Codec.WEBP_LOSSLESS, 2],
   [Codec.DELTA_BROTLI6, 3], [Codec.BROTLI9, 4],
+  [Codec.PNG_EXACT, 5], [Codec.DELTA_PCM, 6],
 ]);
 const errors = [null, 'invalid', 'limit', 'unsupported', 'buffer', 'internal', 'io',
   'exists', 'codecUnavailable', 'noGain'];
@@ -60,12 +62,12 @@ export class Wink {
   }
   // Resolve user-supplied values before borrowing handles or awaiting OPFS.
   // Rust decides which codecs apply to this media and receiver.
-  #encoder(kind, codec = Codec.DEFAULT, receiver) {
+  #encoder(kind, codec = Codec.DEFAULT, receiver, streaming = false) {
     if (!Number.isInteger(kind) || kind < 0 || kind > Kind.MOV) throw RangeError('Invalid kind');
-    if (codec === Codec.DEFAULT && receiver === undefined) return this.e.wt_pack.bind(this.e, kind);
+    if (!streaming && codec === Codec.DEFAULT && receiver === undefined) return this.e.wt_pack.bind(this.e, kind);
     const selector = selectors.get(codec);
     if (selector === undefined) throw TypeError('Invalid codec');
-    let mask = 15;
+    let mask = 63;
     if (receiver !== undefined) {
       if (!Array.isArray(receiver)) throw TypeError('Expected receiver codec list');
       mask = 0;
@@ -75,6 +77,7 @@ export class Wink {
         mask |= 1 << (id - 1);
       }
     }
+    if (streaming) mask &= 15; // WNKT2 blocks exclude whole-file PNG and PCM codecs.
     if (!this.e.wt_pack_with_codec) throw new WinkError('unsupported');
     return this.e.wt_pack_with_codec.bind(this.e, kind, selector, mask);
   }
@@ -108,8 +111,11 @@ export class Wink {
       const total = a.getSize() + (b?.getSize() ?? 0);
       if (!Number.isSafeInteger(total)) throw new WinkError('limit');
       if (total > MAX_PAYLOAD_BYTES) {
-        const main = b ? this.#encoder(Kind.RAW, Codec.UNCOMPRESSED) : this.#encoder(blockKind(kind), codec, receiver);
-        const side = b && this.#encoder(Kind.AUDIO, codec, receiver);
+        // Whole-file transforms cannot operate on independently framed WNKT2 blocks.
+        if (codec === Codec.PNG_EXACT || codec === Codec.DELTA_PCM)
+          throw new WinkError('codecUnavailable');
+        const main = b ? this.#encoder(Kind.RAW, Codec.UNCOMPRESSED) : this.#encoder(blockKind(kind), codec, receiver, true);
+        const side = b && this.#encoder(Kind.AUDIO, codec, receiver, true);
         return withOutput(root, created, output => writeStream(output, kind, a, b,
           bytes => this.#packBytes(main, bytes), bytes => this.#packBytes(side, bytes)));
       }

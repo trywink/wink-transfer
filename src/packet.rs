@@ -11,7 +11,7 @@ pub struct Packet<'a> {
     pub original_audio: usize,
 }
 fn validate(kind: u32, codec: u8, m: usize, a: usize, om: usize, oa: usize) -> Result<()> {
-    if kind > 8 || codec > 3 {
+    if kind > 8 || codec > 5 {
         return Err(Error::Unsupported);
     }
     if m == 0 || om == 0 {
@@ -27,7 +27,8 @@ fn validate(kind: u32, codec: u8, m: usize, a: usize, om: usize, oa: usize) -> R
     }
     let valid = match codec {
         0 => m == om && a == oa,
-        1 | 2 => kind == 1 && m < om && a == 0 && oa == 0,
+        5 => kind == 7 && m < om,
+        1 | 2 | 4 => kind == 1 && m < om && a == 0 && oa == 0,
         3 => {
             (matches!(kind, 2 | 4..=8) && m < om && a == 0 && oa == 0)
                 || (kind == 3 && m == om && a > 0 && a < oa)

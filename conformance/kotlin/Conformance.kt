@@ -34,6 +34,8 @@ fun main(args: Array<String>) {
             "webp" -> Codec.WebPLossless
             "delta" -> Codec.DeltaBrotli6
             "brotli" -> Codec.Brotli9
+            "png-exact" -> Codec.PngExact
+            "delta-pcm" -> Codec.DeltaPcm
             else -> error("Unknown codec in $line")
         }
         val (caseId, kind, filename, sidecar) = fields

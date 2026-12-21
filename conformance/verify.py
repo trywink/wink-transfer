@@ -5,10 +5,11 @@ from pathlib import Path
 import png
 
 
-# Default selection must actually exercise both pixel codecs. An ancillary
-# chunk must instead force byte-preserving transport even on compressible data.
+# Default selection must actually exercise both pixel codecs. Metadata-bearing
+# images must preserve every byte, including when using the two-band codec.
 EXPECTED_CODEC = {
     'rgb': 1, 'alpha': 1, 'deep': 2, 'photo-png': 0, 'wav-10000000': 3,
+    'idot-8': 4, 'idot-16': 4, 'mono': 5,
     'hidden-8': 1, 'hidden-16': 2,
     'icc-8': 0, 'icc-16': 0, 'text-8': 0, 'text-16': 0,
 }
@@ -53,7 +54,7 @@ def verify(root, senders, receivers):
             check(prefix[:5] == b'WNKT' + bytes([2 if size > 64*2**20 else 1]), packet)
             if choice:
                 codec, = choice
-                check(prefix[5] == {'uncompressed':0,'webp':1,'delta':2,'brotli':3}[codec], packet)
+                check(prefix[5] == {'uncompressed':0,'webp':1,'delta':2,'brotli':3,'png-exact':4,'delta-pcm':5}[codec], packet)
             if key in EXPECTED_CODEC:
                 check(prefix[5] == EXPECTED_CODEC[key], packet)
             for receiver in receivers:

@@ -14,11 +14,15 @@ typedef struct WtBuffer { uint8_t *data; size_t len; } WtBuffer;
 #define WT_CODEC_WEBP_LOSSLESS 2u
 #define WT_CODEC_DELTA_BROTLI6 3u
 #define WT_CODEC_BROTLI9 4u
+#define WT_CODEC_PNG_EXACT 5u
+#define WT_CODEC_DELTA_PCM 6u
 #define WT_SUPPORT_ORIGINAL 1u
 #define WT_SUPPORT_WEBP_LOSSLESS 2u
 #define WT_SUPPORT_DELTA_BROTLI6 4u
 #define WT_SUPPORT_BROTLI9 8u
-#define WT_SUPPORT_ALL 15u
+#define WT_SUPPORT_PNG_EXACT 16u
+#define WT_SUPPORT_DELTA_PCM 32u
+#define WT_SUPPORT_ALL 63u
 /* Status: 0 success; 1 invalid; 2 limit; 3 unsupported; 4 buffer; 5 internal.
  * 6 I/O, 7 exists, 8 codec unavailable for input or receiver, 9 no size gain.
  * Unknown requests or support bits return 3. Explicit requests never fall back.

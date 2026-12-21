@@ -1,6 +1,7 @@
 """Generate offline media on macOS, validate with FFmpeg before distribution."""
 from pathlib import Path
 import argparse
+import struct
 import subprocess
 import wave
 import zlib
@@ -81,6 +82,32 @@ def png_edges():
             add(key, 'png', path.name)
 
 
+def idot_charts():
+    # Match the two independently encoded bands of the Apple PNG encoder.
+    def band(data, mode):
+        encoder = zlib.compressobj(1, zlib.DEFLATED, -15)
+        return encoder.compress(data) + encoder.flush(mode)
+
+    def split(data):
+        return [(b'IDAT', data[i:i+16384]) for i in range(0, len(data), 16384)]
+
+    for depth in (8, 16):
+        with (folder / f'icc-{depth}.png').open('rb') as stream:
+            chunks = list(png.Reader(file=stream).chunks())
+        rows = zlib.decompress(b''.join(data for tag, data in chunks if tag == b'IDAT'))
+        half = len(rows) // 2
+        first = split(b'\x78\x01' + band(rows[:half], zlib.Z_SYNC_FLUSH))
+        last = split(band(rows[half:], zlib.Z_FINISH) + struct.pack('>I', zlib.adler32(rows)))
+        offset = 40 + sum(12 + len(data) for _, data in first)
+        index = struct.pack('>7I', 2, 0, 64, 40, 64, 64, offset)
+        profile = (b'sRGB', b'\0') if depth == 8 else chunks[1]
+        key = f'idot-{depth}'
+        path = folder / (key + '.png')
+        with path.open('wb') as out:
+            png.write_chunks(out, [chunks[0], profile, (b'iDOT', index), *first, *last, (b'IEND', b'')])
+        add(key, 'png', path.name)
+
+
 def codec_cases():
     # Keep a valid XMP chunk so Brotli can reduce a WebP even on tiny charts.
     xml = '<x:xmpmeta xmlns:x="adobe:ns:meta/">' + ' ' * 4096 + '</x:xmpmeta>'
@@ -93,6 +120,8 @@ def codec_cases():
     for codec, keys in [
         ('webp', ['rgb','alpha']),
         ('delta', ['deep']),
+        ('png-exact', ['idot-8','idot-16']),
+        ('delta-pcm', ['mono']),
         ('brotli', ['photo-jpeg','photo-heic','webp-xmp','mono','aac','h264-split','hevc-mov']),
         ('uncompressed', ['rgb','photo-jpeg','photo-heic','photo-webp','mono','aac','h264','h264-split','hevc-mov']),
     ]:
@@ -147,6 +176,7 @@ if __name__ == '__main__':
     cases = []
     charts()
     png_edges()
+    idot_charts()
     clips()
     stereo(10_000_000)
     codec_cases()

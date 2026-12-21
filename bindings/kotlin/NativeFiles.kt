@@ -75,6 +75,8 @@ private object NativeFiles {
         Codec.WebPLossless -> 2
         Codec.DeltaBrotli6 -> 3
         Codec.Brotli9 -> 4
+        Codec.PngExact -> 5
+        Codec.DeltaPcm -> 6
     }
 
     private fun capabilities(receiver: Set<ReceiverCodec>): Int =
@@ -84,6 +86,8 @@ private object NativeFiles {
                 ReceiverCodec.WebPLossless -> 2
                 ReceiverCodec.DeltaBrotli6 -> 4
                 ReceiverCodec.Brotli9 -> 8
+                ReceiverCodec.PngExact -> 16
+                ReceiverCodec.DeltaPcm -> 32
             }
         }
 
@@ -99,7 +103,7 @@ private object NativeFiles {
             is Media.Wav -> 7
             is Media.Mov -> 8
         }
-        val status = encodePaths(kind, request(codec), receiver?.let(::capabilities) ?: 15,
+        val status = encodePaths(kind, request(codec), receiver?.let(::capabilities) ?: 63,
             path(media.main), media.audio?.let(::path), path(output))
         if (status != 0) fail(status)
     }

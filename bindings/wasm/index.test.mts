@@ -1,6 +1,12 @@
 import { MediaKind, Codec, Media, TransferPacket, loadWinkTransfer } from './index.mjs';
 const api = await loadWinkTransfer('./wink_transfer.wasm');
 const packet = await api.compress(Media.png('capture.png'));
+await api.compress(Media.png('capture.png'), {codec: Codec.PNG_EXACT, receiver: [Codec.PNG_EXACT]});
+await api.compress(Media.wav('tone.wav'), {codec: Codec.DELTA_PCM, receiver: [Codec.DELTA_PCM]});
+// @ts-expect-error Delta PCM requires WAV
+await api.compress(Media.audio('voice.m4a'), {codec: Codec.DELTA_PCM});
+// @ts-expect-error PNG Exact requires a PNG
+await api.compress(Media.wav('tone.wav'), {codec: Codec.PNG_EXACT});
 const restored: Media = await api.restore(packet);
 await api.restore(TransferPacket.open(packet.name));
 await api.compress(Media.video('a.mp4', 'b.m4a'), {codec: Codec.BROTLI9});

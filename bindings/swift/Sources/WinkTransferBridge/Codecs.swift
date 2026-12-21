@@ -11,13 +11,13 @@ extension WinkTransfer {
     }
 
     public enum Codec: Sendable, Equatable {
-        case `default`, uncompressed, webPLossless, deltaBrotli6, brotli9
+        case `default`, uncompressed, webPLossless, deltaBrotli6, brotli9, pngExact, deltaPcm
     }
 
     /// The codecs a recipient accepts. An empty set allows none.
     public struct Receiver: ExpressibleByArrayLiteral, Sendable, Equatable {
         public enum Format: CaseIterable, Sendable {
-            case uncompressed, webPLossless, deltaBrotli6, brotli9
+            case uncompressed, webPLossless, deltaBrotli6, brotli9, pngExact, deltaPcm
         }
 
         public let formats: Set<Format>
@@ -28,6 +28,8 @@ extension WinkTransfer {
         public static let webPLossless: Self = [.webPLossless]
         public static let deltaBrotli6: Self = [.deltaBrotli6]
         public static let brotli9: Self = [.brotli9]
+        public static let pngExact: Self = [.pngExact]
+        public static let deltaPcm: Self = [.deltaPcm]
         public static let all = Self(formats: Set(Format.allCases))
     }
 }
@@ -41,6 +43,8 @@ extension WinkTransfer.Receiver {
             case .webPLossless: bits |= WT_SUPPORT_WEBP_LOSSLESS
             case .deltaBrotli6: bits |= WT_SUPPORT_DELTA_BROTLI6
             case .brotli9: bits |= WT_SUPPORT_BROTLI9
+            case .pngExact: bits |= WT_SUPPORT_PNG_EXACT
+            case .deltaPcm: bits |= WT_SUPPORT_DELTA_PCM
             }
         }
     }

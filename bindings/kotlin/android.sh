@@ -23,7 +23,19 @@ out="$CARGO_TARGET_DIR/android"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out" "$work/jni/arm64-v8a"
-"$cc" -std=c11 -Oz -Wall -Wextra -Werror -fPIC -shared -Iinclude bindings/kotlin/wink_transfer_jni.c "$CARGO_TARGET_DIR/aarch64-linux-android/release/libwink_transfer.a" -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,defs -Wl,-z,max-page-size=16384 -Wl,-soname,libwink_transfer_jni.so -ldl -llog -lm -o "$work/jni/arm64-v8a/libwink_transfer_jni.so"
+# Android's platform zlib may emit different Deflate bytes. Use the same
+# locked stock implementation as the other exact PNG encoders.
+zlib=$(cargo metadata --locked --format-version 1 | python3 -c '
+import json, pathlib, sys
+package = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == "libz-sys")
+print(pathlib.Path(package["manifest_path"]).parent / "src" / "zlib")
+')
+set --
+for source in adler32 crc32 deflate inflate inftrees inffast trees zutil; do
+    set -- "$@" "$zlib/$source.c"
+done
+"$cc" -std=c11 -Oz -DZ_SOLO -DSTDC -DNULL=0 -ffunction-sections -fdata-sections -fvisibility=hidden -fPIC -shared \
+  "$@" -Wall -Wextra -Werror -Iinclude bindings/kotlin/wink_transfer_jni.c "$CARGO_TARGET_DIR/aarch64-linux-android/release/libwink_transfer.a" -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,defs -Wl,-z,max-page-size=16384 -Wl,-soname,libwink_transfer_jni.so -ldl -llog -lm -o "$work/jni/arm64-v8a/libwink_transfer_jni.so"
 "$bin/llvm-strip" --strip-unneeded "$work/jni/arm64-v8a/libwink_transfer_jni.so"
 "$KOTLINC" bindings/kotlin/WinkTransfer.kt bindings/kotlin/NativeFiles.kt \
   bindings/kotlin/LossyProfile.kt bindings/kotlin/AndroidTransfer.kt bindings/kotlin/AndroidCodecs.kt \

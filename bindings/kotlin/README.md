@@ -68,9 +68,12 @@ val packet = WinkTransfer.compress(Media.Png(source), output, codec = Codec.WebP
 
 | Input | Choices beyond `Codec.Default` and `Codec.Uncompressed` |
 | --- | --- |
-| `Media.Png` | `Codec.WebPLossless` for eligible 8-bit pixels or `Codec.DeltaBrotli6` for eligible RGBA16 pixels |
+| `Media.Png` | `Codec.WebPLossless` for eligible 8-bit pixels or `Codec.DeltaBrotli6` for eligible RGBA16 pixels or `Codec.PngExact` for eligible PNGs with an iDOT chunk |
+| `Media.Wav` | `Codec.DeltaPcm` for canonical 16-bit PCM or `Codec.Brotli9` on the entire file |
 | `Media.Audio`, `Media.Video` | `Codec.Brotli9` on M4A audio only. Video requires a separate audio track for this codec. |
-| `Media.Jpeg`, `Media.Heic`, `Media.Webp`, `Media.Wav`, `Media.Mov` | `Codec.Brotli9` on the entire file. Restoration preserves the exact file bytes. |
+| `Media.Jpeg`, `Media.Heic`, `Media.Webp`, `Media.Mov` | `Codec.Brotli9` on the entire file. Restoration preserves the exact file bytes. |
+
+Automatic selection can use `PngExact` and `DeltaPcm` for files up to 64 MiB. Both restore the original bytes. Larger PNGs travel unchanged and larger WAVs use Brotli or unchanged blocks.
 
 To limit selection to formats understood by a receiver, pass `receiver = setOf(WinkTransfer.ReceiverCodec.Uncompressed, WinkTransfer.ReceiverCodec.Brotli9)`.
 

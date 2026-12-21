@@ -48,8 +48,9 @@ Send `packet.file` with your transport. On receipt, pass `TransferPacket(file: r
 
 | Media | Additional codec choices beyond `.default` and `.uncompressed` |
 |---|---|
-| `.png(image)` | `.webPLossless` for eligible RGB8 or RGBA8 images, `.deltaBrotli6` for eligible RGBA16 |
-| `.jpeg(file)`, `.heic(file)`, `.webp(file)`, `.wav(file)`, `.mov(file)` | `.brotli9` on the entire file, restored byte for byte |
+| `.png(image)` | `.webPLossless` for eligible RGB8 or RGBA8 images, `.deltaBrotli6` for eligible RGBA16, `.pngExact` for eligible PNGs with an iDOT chunk |
+| `.wav(file)` | `.deltaPcm` for canonical 16-bit PCM or `.brotli9` on the entire file |
+| `.jpeg(file)`, `.heic(file)`, `.webp(file)`, `.mov(file)` | `.brotli9` on the entire file, restored byte for byte |
 | `.audio(voice)` | `.brotli9` on M4A |
 | `.videoWithAudio(movie, audio: voice)` | `.brotli9` on the separate M4A track |
 | `.video(movie)`, `.raw(file)` | None |
@@ -63,7 +64,7 @@ let bytes = try WinkTransfer.packetSize(for: source, codec: .webPLossless, recei
 let packet = try WinkTransfer.compress(source, to: packetURL, codec: .webPLossless, receiver: peer)
 ```
 
-`packetSize` includes all headers. For combined input over 64 MiB the file API streams automatically in 4 MiB blocks. PNG files above this threshold travel unchanged.
+`packetSize` includes all headers. For combined input over 64 MiB the file API streams automatically in 4 MiB blocks. Large PNGs travel unchanged and large WAVs use Brotli or unchanged blocks. Both `.pngExact` and `.deltaPcm` restore the exact source bytes and require the complete file to fit within 64 MiB. Automatic selection can use either unless you omit it from an explicit receiver list.
 
 An incompatible input or receiver throws `CodecError.codecUnavailable`. A forced transform that saves no space throws `CodecError.noGain`.
 

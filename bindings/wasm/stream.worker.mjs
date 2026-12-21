@@ -37,6 +37,8 @@ async function verify(url) {
   try {
     const length = 67108865;
     const source = await create(length);
+    await reject(() => api.compress(Media.wav(source), {codec: Codec.DELTA_PCM}), WinkErrorCode.CODEC_UNAVAILABLE);
+    await reject(() => api.compress(Media.wav(source), {receiver: [Codec.DELTA_PCM]}), WinkErrorCode.CODEC_UNAVAILABLE);
     const packet = await api.compress(Media.wav(source));
     const packed = await file(add(packet.name));
     if (packed.size > 65536) throw Error('Expected small encoded packet');

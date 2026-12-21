@@ -10,6 +10,7 @@ The native columns cover Swift on macOS 13+ and iOS 16+ for conversions, Kotlin 
 
 | Input | Encoding | Lossy? | macOS | iOS | Android | JVM | Web · Mac | Web · Linux | Web · Windows |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Two-band iDOT PNG | PNG Exact | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | PNG RGB8 / RGBA8 | Lossless WebP | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | PNG RGBA16 | Delta + Brotli 6 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | JPEG | Brotli 5 (default) or 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -39,7 +40,8 @@ For MOV with sound, check both video and audio support. Firefox on macOS and Win
 | Input | Encoding | Lossy? | macOS | iOS | Android | JVM | Web · Mac | Web · Linux | Web · Windows |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | M4A (AAC) | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| WAV | Brotli 5 (default) or 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| WAV PCM16 · mono or stereo | Delta PCM + Brotli 5 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| WAV | Brotli 5 or 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | WAV | AAC → M4A | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | Chrome, Edge |
 
 Tests used Chrome 159, Firefox 162 and Playwright WebKit 27.2 on macOS, Chrome 158 and Firefox 162 on Linux, and Chrome 159, Firefox 162 and Edge 159 on Windows. WebKit results do not verify Safari. Use `capabilities()` to show only conversions the device can encode.
@@ -54,20 +56,26 @@ Omit `codec` or pass Swift `.default`, Kotlin `Codec.Default` or Web `Codec.DEFA
 
 | Media | Input | Default encoding |
 | --- | --- | --- |
-| Image | PNG · RGB8 or RGBA8 | Lossless WebP |
-| Image | PNG · RGBA16 | Pixel differences, then Brotli 6 |
+| Image | Two-band iDOT PNG | PNG Exact preserves the complete file, including its color profile |
+| Image | Plain PNG · RGB8 or RGBA8 | Lossless WebP |
+| Image | Plain PNG · RGBA16 | Pixel differences, then Brotli 6 |
 | Image | JPEG, HEIC or WebP | Brotli 5 on the entire file |
-| Audio | WAV | Brotli 5 on the entire file |
+| Audio | WAV · mono or stereo PCM16 | Per-channel differences and Brotli 5 when adjacent samples are similar |
+| Audio | Other WAV or weak prediction | Brotli 5 on the entire file |
 | Audio | M4A | Brotli 9 on the entire file |
 | Video | MOV | Brotli 5 on the entire file |
 | Video | MP4 | Keep the MP4 intact |
 | Video | MP4 + separate M4A | Keep the MP4 intact and apply Brotli 9 to the M4A only |
 
-PNG transforms preserve every channel at its original bit depth, including RGB values under fully transparent pixels. Restoring a PNG uses fast lossless encoding, so its file size can change. PNGs with color profiles, other ancillary chunks or more than 16 MiB of decoded pixels keep their original bytes.
+PNG transforms preserve every channel at its original bit depth, including RGB values under fully transparent pixels. Restoring a PNG uses fast lossless encoding, so its file size can change. Plain PNG transforms are limited to 16 MiB of decoded pixels.
+
+**PNG Exact** supports eligible two-band RGBA screenshots with up to 32 MiB of filtered rows. It compresses the filtered rows with Brotli and preserves the original metadata. The sender verifies that it can recreate the entire file byte for byte. Otherwise, a PNG with metadata travels unchanged.
+
+**Delta PCM** preserves every sample and the entire WAV container. It predicts each channel separately. PNG Exact and Delta PCM require whole files and matching receiver support. To request them explicitly, use Swift `.pngExact` or `.deltaPcm`, Kotlin `Codec.PngExact` or `Codec.DeltaPcm`, or Web `Codec.PNG_EXACT` or `Codec.DELTA_PCM`.
 
 Brotli levels 5 and 9 use the same decoder. Selecting Brotli 9 explicitly uses level 9 even where the default uses level 5.
 
-The default strategy compares payload sizes before adding headers. It keeps the input unchanged when a transform is ineligible or saves no space. For streamed files it makes this decision per block. If you restrict receiver capabilities, allow uncompressed packets for this fallback.
+The default strategy compares payload sizes before adding headers. It keeps the input unchanged when a transform is ineligible or saves no space. For streamed files it makes this decision per block. When sending to an older client, pass the encodings it can restore in `receiver`. Include uncompressed packets for fallback. Omitting `receiver` assumes the other client supports every encoding in this package.
 
 ## Uncompressed Encoding
 
@@ -83,6 +91,8 @@ Every packet starts with a WNKT header, including packets created after an optio
 [Packet layout and field definitions](../src/WIRE.md)
 
 ## Examples by Platform
+
+[Install prebuilt packages](INSTALLATION.md) · [GitHub Releases](https://github.com/trywink/wink-transfer/releases)
 
 ### Swift · iOS and macOS
 

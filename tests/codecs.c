@@ -18,7 +18,7 @@ _Static_assert(WT_CODEC_AUTO == 0 && WT_CODEC_ORIGINAL == 1 &&
                WT_CODEC_BROTLI9 == 4, "codec values");
 _Static_assert(WT_SUPPORT_ORIGINAL == 1 && WT_SUPPORT_WEBP_LOSSLESS == 2 &&
                WT_SUPPORT_DELTA_BROTLI6 == 4 && WT_SUPPORT_BROTLI9 == 8 &&
-               WT_SUPPORT_ALL == 15, "receiver flags");
+               WT_SUPPORT_PNG_EXACT == 16 && WT_SUPPORT_DELTA_PCM == 32 && WT_SUPPORT_ALL == 63, "receiver flags");
 
 static const uint8_t video[] = {'v', 'i', 'd', 'e', 'o'};
 static const uint8_t voice[4096] = {0};
@@ -41,8 +41,8 @@ static void memory(void) {
     wt_free(&packet);
 
     const uint32_t all = WT_SUPPORT_ALL;
-    assert(wt_pack_with_codec(WT_AUDIO, 5, all, voice, 1, NULL, 0, &packet) == 3);
-    assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_AUTO, 16, voice, 1, NULL, 0, &packet) == 3);
+    assert(wt_pack_with_codec(WT_AUDIO, 7, all, voice, 1, NULL, 0, &packet) == 3);
+    assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_AUTO, 64, voice, 1, NULL, 0, &packet) == 3);
     assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_AUTO, 0, voice, 1, NULL, 0, &packet) == 8);
     assert(wt_pack_with_codec(WT_VIDEO, WT_CODEC_BROTLI9, all, video, 1, NULL, 0, &packet) == 8);
     assert(wt_pack_with_codec(WT_AUDIO, WT_CODEC_BROTLI9, all, voice, 1, NULL, 0, &packet) == 9);

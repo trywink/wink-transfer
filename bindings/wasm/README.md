@@ -92,13 +92,15 @@ const packet = await transfer.compress(Media.png('capture.png'), {
 
 JPEG, HEIC, WebP, WAV and MOV preserve the entire file byte for byte. They support `DEFAULT`, `UNCOMPRESSED` and `BROTLI9`. The WebP file factory differs from the `WEBP_LOSSLESS` transform for PNG. Explicit compression can fail with `WinkErrorCode.NO_GAIN` when it saves no space.
 
+Automatic selection can also use `Codec.PNG_EXACT` for eligible PNGs with an iDOT chunk and `Codec.DELTA_PCM` for canonical 16-bit PCM WAVs. Both restore the original bytes and require a file of at most 64 MiB. Omit them from an explicit receiver list for older peers.
+
 The caller owns all files. Remove generated files using `root.removeEntry(name)` after the last consumer finishes. Track `packet.name`, `restored.input` and any `restored.audio`. Obtain `root` with `await navigator.storage.getDirectory()`.
 
 ## Large files
 
 Use the same file API for any size within your OPFS quota. Keep space for the source, packet and restored tracks. Combined inputs above 64 MiB stream in 4 MiB blocks.
 
-Large PNG and MP4 files travel unchanged. For MP4 with separate audio, codec selection applies to the audio track alone. Automatic selection can store individual blocks unchanged. Forced Brotli requires savings on every selected block, including the final partial block. The separate lossy JPEG operation still decodes a whole image before packaging.
+Large PNG and MP4 files travel unchanged. Large WAVs use Brotli or unchanged blocks. For MP4 with separate audio, codec selection applies to the audio track alone. Automatic selection can store individual blocks unchanged. Forced Brotli requires savings on every selected block, including the final partial block. The separate lossy JPEG operation still decodes a whole image before packaging.
 
 ## Opt in to a lossy conversion
 

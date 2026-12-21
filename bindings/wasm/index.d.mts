@@ -5,6 +5,7 @@ export declare enum MediaKind {
 export declare enum Codec {
   DEFAULT = 'default', UNCOMPRESSED = 'uncompressed', WEBP_LOSSLESS = 'webpLossless',
   DELTA_BROTLI6 = 'deltaBrotli6', BROTLI9 = 'brotli9',
+  PNG_EXACT = 'pngExact', DELTA_PCM = 'deltaPcm',
 }
 export type ReceiverCodec = Exclude<Codec, Codec.DEFAULT>;
 export declare enum WinkErrorCode {
@@ -73,7 +74,9 @@ export interface WinkTransfer {
   capabilities(): Promise<ConversionCapabilities>;
   compress(media: Media, options?: Options): Promise<TransferPacket>;
   compress(media: Single<MediaKind.PNG>,
-    options: Options<Codec.WEBP_LOSSLESS | Codec.DELTA_BROTLI6>): Promise<TransferPacket>;
+    options: Options<Codec.WEBP_LOSSLESS | Codec.DELTA_BROTLI6 | Codec.PNG_EXACT>): Promise<TransferPacket>;
+  compress(media: Single<MediaKind.WAV>,
+    options: Options<Codec.BROTLI9 | Codec.DELTA_PCM>): Promise<TransferPacket>;
   compress(media: Single<MediaKind.AUDIO | Exact> | Video,
     options: Options<Codec.BROTLI9>): Promise<TransferPacket>;
   /** Lossy. Restoring this packet produces a JPEG derivative. */

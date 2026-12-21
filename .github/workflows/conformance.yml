@@ -46,6 +46,9 @@ jobs:
           echo "81f0264c9073b5cbbdb3ff8418cf2c5dac076879fc156fa1a6462f5a5acc4420  compiler.zip" | shasum -a 256 -c -
           unzip -q compiler.zip
           export KOTLINC="$PWD/kotlinc/bin/kotlinc"
+          if ! command -v llvm-ar >/dev/null && ! test -x "$(brew --prefix llvm)/bin/llvm-ar"; then
+            brew install llvm
+          fi
           for target in swift web macos-arm64; do
             scripts/release/build.sh "$target" 0.0.0 "$PWD/dist"
           done

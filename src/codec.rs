@@ -40,6 +40,8 @@ pub enum Codec {
     WebpLossless = 2,
     DeltaBrotli6 = 3,
     Brotli9 = 4,
+    PngExact = 5,
+    DeltaPcm = 6,
 }
 
 impl TryFrom<u32> for Codec {
@@ -52,6 +54,8 @@ impl TryFrom<u32> for Codec {
             2 => Ok(Self::WebpLossless),
             3 => Ok(Self::DeltaBrotli6),
             4 => Ok(Self::Brotli9),
+            5 => Ok(Self::PngExact),
+            6 => Ok(Self::DeltaPcm),
             _ => Err(Error::Unsupported),
         }
     }
@@ -68,7 +72,14 @@ impl CodecSupport {
     pub const WEBP_LOSSLESS: Self = Self(2);
     pub const DELTA_BROTLI6: Self = Self(4);
     pub const BROTLI9: Self = Self(8);
-    pub const ALL: Self = Self(15);
+    pub const PNG_EXACT: Self = Self(16);
+    pub const DELTA_PCM: Self = Self(32);
+    pub const ALL: Self = Self(63);
+
+    #[cfg(unix)]
+    pub(crate) fn for_blocks(self) -> Self {
+        Self(self.0 & (Self::ORIGINAL.0 | Self::BROTLI9.0))
+    }
 
     pub const fn bits(self) -> u32 {
         self.0
@@ -98,11 +109,12 @@ impl std::ops::BitOr for CodecSupport {
     }
 }
 
-/// Each v1 input has at most one transform, determined by kind and PNG depth.
+/// Keep explicit requests separate from the automatic strategy.
 /// Filter before reading tracks or decoding pixels.
 pub(crate) struct Selection {
     allowed: CodecSupport,
     fast_brotli: bool,
+    auto: bool,
 }
 
 impl Selection {
@@ -115,8 +127,9 @@ impl Selection {
         use CodecSupport as S;
         let compatible = S::ORIGINAL
             | match kind {
-                1 => S::WEBP_LOSSLESS | S::DELTA_BROTLI6,
-                2 | 4..=8 => S::BROTLI9,
+                1 => S::WEBP_LOSSLESS | S::DELTA_BROTLI6 | S::PNG_EXACT,
+                7 => S::BROTLI9 | S::DELTA_PCM,
+                2 | 4..=6 | 8 => S::BROTLI9,
                 3 if has_audio => S::BROTLI9,
                 0 | 3 => S::NONE,
                 _ => return Err(Error::Unsupported.into()),
@@ -127,6 +140,8 @@ impl Selection {
             Codec::WebpLossless => S::WEBP_LOSSLESS,
             Codec::DeltaBrotli6 => S::DELTA_BROTLI6,
             Codec::Brotli9 => S::BROTLI9,
+            Codec::PngExact => S::PNG_EXACT,
+            Codec::DeltaPcm => S::DELTA_PCM,
         };
         let allowed = CodecSupport(compatible.0 & request.0 & supported.0);
         if allowed == S::NONE {
@@ -134,6 +149,7 @@ impl Selection {
         }
         Ok(Self {
             allowed,
+            auto: codec == Codec::Auto,
             // JPEG, HEIC, WebP, WAV and MOV share the standard Brotli decoder.
             // Keep level 9 for AAC (including side tracks) and explicit requests.
             fast_brotli: codec == Codec::Auto && matches!(kind, 4..=8),
@@ -149,15 +165,35 @@ impl Selection {
         if self.original_only() {
             return Ok(None);
         }
-        let candidate = if self.allowed.contains(CodecSupport::BROTLI9) {
+        let specialized = if self.allowed.contains(CodecSupport::PNG_EXACT) {
+            crate::idot::compress(input)?.map(|bytes| (4, bytes))
+        } else if self.allowed.contains(CodecSupport::DELTA_PCM) {
+            crate::pcm::compress(
+                input,
+                self.auto && self.allowed.contains(CodecSupport::BROTLI9),
+            )?
+            .map(|bytes| (5, bytes))
+        } else {
+            None
+        };
+        let candidate = if specialized
+            .as_ref()
+            .is_some_and(|(_, bytes)| bytes.len() < input.len())
+        {
+            specialized
+        } else if self.allowed.contains(CodecSupport::BROTLI9) {
             let bytes = if self.fast_brotli {
                 media::compress_level(input, 5)?
             } else {
                 media::compress(input)?
             };
             Some((3, bytes))
+        } else if self.allowed.contains(CodecSupport::WEBP_LOSSLESS)
+            || self.allowed.contains(CodecSupport::DELTA_BROTLI6)
+        {
+            image::compress(input, self.allowed)?.or(specialized)
         } else {
-            image::compress(input, self.allowed)?
+            specialized
         };
         match candidate {
             Some((wire, bytes)) if bytes.len() < input.len() => Ok(Some((wire, bytes))),

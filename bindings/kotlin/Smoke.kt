@@ -65,6 +65,24 @@ private fun exactFileChecks(root: File) {
     println("Typed exact-file round trips passed")
 }
 
+private fun pcmCheck(root: File) {
+    // Mono PCM16 at 16 kHz, with 8192 little-endian samples.
+    val header = java.util.Base64.getDecoder().decode("UklGRiRAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQBAAAA=")
+    val wav = java.nio.ByteBuffer.allocate(header.size + 16384).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+    wav.put(header)
+    repeat(8192) { wav.putShort((it * 3).toShort()) }
+    val media = Media.Wav(File(root, "ramp.wav").apply { writeBytes(wav.array()) })
+    val out = File(root, "ramp.wnkt")
+    expectFailure<WinkTransfer.CodecUnavailable> {
+        WinkTransfer.compress(media, out, Codec.DeltaPcm, setOf(ReceiverCodec.Brotli9))
+    }
+    expectFailure<WinkTransfer.CodecUnavailable> { WinkTransfer.compress(media, out, Codec.PngExact) }
+    val packet = WinkTransfer.compress(media, out, Codec.DeltaPcm, setOf(ReceiverCodec.DeltaPcm))
+    check(packet.file.readBytes()[5].toInt() == 5)
+    val restored = WinkTransfer.restore(packet, File(root, "ramp-restored"))
+    check(restored is Media.Wav && restored.main.readBytes().contentEquals(wav.array()))
+}
+
 private fun largeFileCheck(root: File) {
     // A synthetic WAV payload one byte past the single-packet threshold.
     val source = File(root, "large.wav")
@@ -74,7 +92,12 @@ private fun largeFileCheck(root: File) {
         out.write(42)
     }
     check(source.length() == 67_108_865L)
-    val packet = WinkTransfer.compress(Media.Wav(source), File(root, "large.wnkt"))
+    val output = File(root, "large.wnkt")
+    expectFailure<WinkTransfer.CodecUnavailable> { WinkTransfer.compress(Media.Wav(source), output, Codec.DeltaPcm) }
+    expectFailure<WinkTransfer.CodecUnavailable> {
+        WinkTransfer.compress(Media.Wav(source), output, receiver = setOf(ReceiverCodec.DeltaPcm))
+    }
+    val packet = WinkTransfer.compress(Media.Wav(source), output)
     val restored = WinkTransfer.restore(packet, File(root, "large-restored"))
     check(restored is Media.Wav && restored.audio == null && restored.main.length() == source.length())
     val buffer = ByteArray(block.size)
@@ -103,6 +126,7 @@ fun main() {
     try {
         codecChecks(root)
         exactFileChecks(root)
+        pcmCheck(root)
         largeFileCheck(root)
         val input = File(root, "ñ 😀 source\n.bin").apply { writeBytes(ByteArray(10000) { 42 }) }
         val audio = File(root, "音声.bin").apply { writeBytes(byteArrayOf(1, 2, 3)) }

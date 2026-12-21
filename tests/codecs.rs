@@ -32,11 +32,13 @@ fn request_and_capability_values_are_checked() {
         (2, Codec::WebpLossless),
         (3, Codec::DeltaBrotli6),
         (4, Codec::Brotli9),
+        (5, Codec::PngExact),
+        (6, Codec::DeltaPcm),
     ] {
         assert_eq!(Codec::try_from(number), Ok(codec));
         assert_eq!(codec as u32, number);
     }
-    for value in [5, 255, u32::MAX] {
+    for value in [7, 255, u32::MAX] {
         assert_eq!(Codec::try_from(value), Err(Error::Unsupported));
     }
     assert_eq!(Support::NONE.bits(), 0);
@@ -44,12 +46,12 @@ fn request_and_capability_values_are_checked() {
     assert_eq!(Support::WEBP_LOSSLESS.bits(), 2);
     assert_eq!(Support::DELTA_BROTLI6.bits(), 4);
     assert_eq!(Support::BROTLI9.bits(), 8);
-    assert_eq!(Support::ALL.bits(), 15);
+    assert_eq!(Support::ALL.bits(), 63);
     assert_eq!(
         Support::ORIGINAL | Support::BROTLI9,
         Support::try_from(9).unwrap()
     );
-    for bits in [16, 17, u32::MAX] {
+    for bits in [64, 65, u32::MAX] {
         assert_eq!(Support::try_from(bits), Err(Error::Unsupported));
     }
 }
@@ -80,16 +82,26 @@ fn every_request_and_receiver_mask() {
         (3, b"video", b"a", Brotli9, Err(NoGain)),
     ];
     for &(kind, main, side, transform, outcome) in rows {
-        for bits in 0..=15 {
+        for bits in 0..=63 {
             let support = Support::try_from(bits).unwrap();
             let available = |codec| match codec {
                 Original => bits & 1 != 0,
                 WebpLossless => bits & 2 != 0,
                 DeltaBrotli6 => bits & 4 != 0,
                 Brotli9 => bits & 8 != 0,
+                PngExact => bits & 16 != 0,
+                DeltaPcm => bits & 32 != 0,
                 Auto => false,
             };
-            for request in [Auto, Original, WebpLossless, DeltaBrotli6, Brotli9] {
+            for request in [
+                Auto,
+                Original,
+                WebpLossless,
+                DeltaBrotli6,
+                Brotli9,
+                PngExact,
+                DeltaPcm,
+            ] {
                 let expected = match request {
                     Auto if available(transform) && outcome.is_ok() => outcome,
                     Auto | Original if available(Original) => Ok(0),

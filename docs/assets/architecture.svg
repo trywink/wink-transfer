@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="748" viewBox="0 0 1000 748" role="img" aria-labelledby="title desc">
 <title id="title">Default lossless compression and restore</title>
-<desc id="desc">Swift and Kotlin call native Rust. A JavaScript worker calls the same core compiled to WebAssembly. Rust checks receiver support, reads eligible PNGs with png, then calls image-webp or computes channel differences for brotli. Other eligible files use Brotli directly. Rust keeps the smaller payload, adds a WNKT header and checksum, and reverses these steps on the receiver.</desc>
+<desc id="desc">Swift and Kotlin call native Rust. A JavaScript worker calls the same core compiled to WebAssembly. Rust checks receiver support, reads eligible PNGs with png, then calls image-webp or computes channel differences for brotli. For eligible two-band PNGs Rust verifies byte-exact zlib reconstruction. It predicts 16-bit PCM samples per channel. Brotli compresses the resulting bytes. Rust keeps the smaller payload, adds a WNKT header and checksum, and reverses these steps on the receiver.</desc>
 <style>text{font-family:Arial,Helvetica,sans-serif}</style>
-<rect x="0" y="0" width="1000" height="650" rx="24" fill="#FFF6EF"/>
+<rect x="0" y="0" width="1000" height="748" rx="24" fill="#FFF6EF"/>
 <rect x="24" y="20" width="304" height="83" rx="16" fill="white"/>
 <text x="176" y="55" text-anchor="middle" font-size="27" fill="#16161D" font-weight="700">Swift</text>
 <text x="176" y="84" text-anchor="middle" font-size="20" fill="#16161D" font-weight="400">iOS · macOS</text>
@@ -18,51 +18,65 @@
 <text x="824" y="84" text-anchor="middle" font-size="20" fill="#16161D" font-weight="400">Browser worker</text>
 <path d="M738 104v53m-7 -7l7 7 7 -7" stroke="#FF3D8B" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="840" y="137" text-anchor="middle" font-size="19" fill="#16161D" font-weight="400">WebAssembly</text>
-<rect x="24" y="164" width="952" height="360" rx="20" fill="#16161D"/>
+<rect x="24" y="164" width="952" height="458" rx="20" fill="#16161D"/>
 <text x="54" y="211" text-anchor="start" font-size="32" fill="#FFF6EF" font-weight="700">Rust selects the codec</text>
 <text x="930" y="209" text-anchor="end" font-size="22" fill="#FF92BE" font-weight="700">Default · Lossless</text>
 <text x="55" y="257" text-anchor="start" font-size="17" fill="#FF92BE" font-weight="700">INPUT</text>
 <text x="395" y="257" text-anchor="start" font-size="17" fill="#FF92BE" font-weight="700">PREPARATION</text>
 <text x="718" y="257" text-anchor="start" font-size="17" fill="#FF92BE" font-weight="700">CODEC LIBRARY</text>
 <path d="M54 269H946" stroke="#393941" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="55" y="299" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">RGB / RGBA 8-bit PNG</text>
+<text x="55" y="299" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">Plain 8-bit RGB(A) PNG</text>
 <path d="M343 292h28m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="395" y="299" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">png → raw pixels</text>
 <path d="M636 292h52m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="711" y="274" width="234" height="37" rx="9" fill="#33313D"/>
 <text x="828" y="299" text-anchor="middle" font-size="21" fill="white" font-weight="700">image-webp</text>
 <path d="M54 318H946" stroke="#393941" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="55" y="348" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">RGBA 16-bit PNG</text>
+<text x="55" y="348" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">Plain 16-bit RGBA PNG</text>
 <path d="M343 341h28m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="395" y="348" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">png → pixel deltas</text>
 <path d="M636 341h52m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="711" y="323" width="234" height="37" rx="9" fill="#33313D"/>
 <text x="828" y="348" text-anchor="middle" font-size="21" fill="white" font-weight="700">brotli · level 6</text>
 <path d="M54 367H946" stroke="#393941" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="55" y="397" text-anchor="start" font-size="19" fill="#FFF6EF" font-weight="400">JPEG, HEIC, WebP, WAV, MOV</text>
+<text x="55" y="397" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">Two-band iDOT PNG</text>
 <path d="M343 390h28m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="395" y="397" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">File or 4 MiB blocks</text>
+<text x="395" y="397" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">Exact filtered rows</text>
 <path d="M636 390h52m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="711" y="372" width="234" height="37" rx="9" fill="#33313D"/>
-<text x="828" y="397" text-anchor="middle" font-size="21" fill="white" font-weight="700">brotli · level 5</text>
+<text x="828" y="397" text-anchor="middle" font-size="21" fill="white" font-weight="700">zlib + brotli</text>
 <path d="M54 416H946" stroke="#393941" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="55" y="446" text-anchor="start" font-size="19" fill="#FFF6EF" font-weight="400">M4A or MP4 + M4A</text>
+<text x="55" y="446" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">PCM16 WAV</text>
 <path d="M343 439h28m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="395" y="446" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">Audio file only</text>
+<text x="395" y="446" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">Channel deltas</text>
 <path d="M636 439h52m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="711" y="421" width="234" height="37" rx="9" fill="#33313D"/>
-<text x="828" y="446" text-anchor="middle" font-size="21" fill="white" font-weight="700">brotli · level 9</text>
-<text x="500" y="496" text-anchor="middle" font-size="21" fill="#FFF6EF" font-weight="400">Keep the smaller payload. MP4 video stays intact.</text>
-<path d="M176 524v24m-7 -7l7 7 7 -7" stroke="#FF3D8B" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="32" y="555" width="288" height="76" rx="16" fill="#FFD8E8"/>
-<text x="176" y="585" text-anchor="middle" font-size="22" fill="#16161D" font-weight="700">WNKT packet</text>
-<text x="176" y="615" text-anchor="middle" font-size="19" fill="#16161D" font-weight="400">Header + payload</text>
-<rect x="356" y="555" width="288" height="76" rx="16" fill="white"/>
-<text x="500" y="585" text-anchor="middle" font-size="22" fill="#16161D" font-weight="700">Your app</text>
-<text x="500" y="615" text-anchor="middle" font-size="19" fill="#16161D" font-weight="400">Send the packet</text>
-<rect x="680" y="555" width="288" height="76" rx="16" fill="white"/>
-<text x="824" y="585" text-anchor="middle" font-size="22" fill="#16161D" font-weight="700">Restore on any client</text>
-<text x="824" y="615" text-anchor="middle" font-size="19" fill="#16161D" font-weight="400">Verify CRC32 and decode</text>
-<path d="M324 593h27m-7 -7l7 7 -7 7" stroke="#FF3D8B" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M648 593h27m-7 -7l7 7 -7 7" stroke="#FF3D8B" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="828" y="446" text-anchor="middle" font-size="21" fill="white" font-weight="700">brotli · level 5</text>
+<path d="M54 465H946" stroke="#393941" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="55" y="495" text-anchor="start" font-size="19" fill="#FFF6EF" font-weight="400">JPEG, HEIC, WebP, WAV, MOV</text>
+<path d="M343 488h28m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="395" y="495" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">File or 4 MiB blocks</text>
+<path d="M636 488h52m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="711" y="470" width="234" height="37" rx="9" fill="#33313D"/>
+<text x="828" y="495" text-anchor="middle" font-size="21" fill="white" font-weight="700">brotli · level 5</text>
+<path d="M54 514H946" stroke="#393941" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="55" y="544" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">M4A or MP4 + M4A</text>
+<path d="M343 537h28m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="395" y="544" text-anchor="start" font-size="21" fill="#FFF6EF" font-weight="400">Audio file only</text>
+<path d="M636 537h52m-7 -7l7 7 -7 7" stroke="#FF92BE" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="711" y="519" width="234" height="37" rx="9" fill="#33313D"/>
+<text x="828" y="544" text-anchor="middle" font-size="21" fill="white" font-weight="700">brotli · level 9</text>
+<text x="500" y="594" text-anchor="middle" font-size="21" fill="#FFF6EF" font-weight="400">Keep the smaller payload. MP4 video stays intact.</text>
+<path d="M176 622v24m-7 -7l7 7 7 -7" stroke="#FF3D8B" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="32" y="653" width="288" height="76" rx="16" fill="#FFD8E8"/>
+<text x="176" y="683" text-anchor="middle" font-size="22" fill="#16161D" font-weight="700">WNKT packet</text>
+<text x="176" y="713" text-anchor="middle" font-size="19" fill="#16161D" font-weight="400">Header + payload</text>
+<rect x="356" y="653" width="288" height="76" rx="16" fill="white"/>
+<text x="500" y="683" text-anchor="middle" font-size="22" fill="#16161D" font-weight="700">Your app</text>
+<text x="500" y="713" text-anchor="middle" font-size="19" fill="#16161D" font-weight="400">Send the packet</text>
+<rect x="680" y="653" width="288" height="76" rx="16" fill="white"/>
+<text x="824" y="683" text-anchor="middle" font-size="22" fill="#16161D" font-weight="700">Restore on any client</text>
+<text x="824" y="713" text-anchor="middle" font-size="19" fill="#16161D" font-weight="400">Verify CRC32 and decode</text>
+<path d="M324 691h27m-7 -7l7 7 -7 7" stroke="#FF3D8B" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M648 691h27m-7 -7l7 7 -7 7" stroke="#FF3D8B" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

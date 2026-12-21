@@ -87,6 +87,7 @@ async function run(api,root,{src,dest,kind,audio,action,codec}) {
     const selection = new Map([
       [undefined, Codec.DEFAULT], ['uncompressed', Codec.UNCOMPRESSED],
       ['webp', Codec.WEBP_LOSSLESS], ['delta', Codec.DELTA_BROTLI6], ['brotli', Codec.BROTLI9],
+      ['png-exact', Codec.PNG_EXACT], ['delta-pcm', Codec.DELTA_PCM],
     ]);
     if (!selection.has(codec)) throw Error('Unknown codec');
     const packet = await api.compress(media, {codec: selection.get(codec)});

@@ -1,43 +1,23 @@
-# Default encoding performance
+# Default file compression
 
-Every input exceeds **10 MB**. The [default strategy](CODECS.md#default-encoding) ran on an Apple M3 Max with all lossless encodings enabled. Packet sizes include [WNKT headers](CODECS.md#the-wnkt-header).
+All 66 files in this sample were restored byte for byte. The largest savings came from screenshots. The MP4 recordings kept their original video and audio, adding 36 bytes per packet.
 
-## Images
+| Format | Unique files | Input (MB) | Packet (MB) | Saved | Compress (ms/file) | Restore (ms/file) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| PNG screenshots | 45 | 60.144 | 32.318 | 46.27% | 130.04 | 44.55 |
+| M4A voice notes | 5 | 0.982 | 0.701 | 28.65% | 2.92 | 0.82 |
+| MP4 recordings | 16 | 84.710 | 84.710 | 576 B added | 0.76 | 1.12 |
 
-| Format | Input (MB) | Packet (MB) | Saved | Compress (ms) | Restore (ms) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| PNG · RGB8 | 14.301 | 10.849 | 24.14% | 74.0 | 81.1 |
-| PNG · RGBA8 | 11.475 | 8.985 | 21.70% | 72.9 | 72.2 |
-| PNG · RGBA16 | 10.938 | 9.788 | 10.52% | 389.9 | 66.6 |
-| JPEG | 13.994 | 13.994 | No savings | 35.3 | 4.0 |
-| HEIC | 13.165 | 13.165 | No savings | 33.1 | 3.4 |
-| WebP | 13.325 | 13.325 | No savings | 33.7 | 3.8 |
+1 MB = 1,000,000 bytes. Packet totals include headers. Savings use unrounded byte counts. Savings depend on content and container padding. These measurements cover the default file API on an Apple M3 Max, without lossy conversion.
 
-The RGB8 and RGBA8 charts used lossless WebP. The RGBA16 chart used pixel differences and Brotli. A separate 4096 × 2304 RGB8 chart (13.992 MB) had no savings because it exceeded the 16 MiB decoded pixel limit.
+## Measure your own files
 
-## Video
+Run the [benchmark](../examples/benchmark.rs) from the repository root on macOS or Linux. Pass one or more local folders.
 
-| Format | Input (MB) | Packet (MB) | Saved | Compress (ms) | Restore (ms) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| MOV · H.264 + AAC | 22.896 | 22.864 | 0.14% | 62.8 | 9.8 |
-| MP4 · H.264 | 22.310 | 22.310 | No savings | 5.2 | 5.2 |
-| MP4 + separate M4A | 22.872 | 22.866 | 0.03% | 16.4 | 7.6 |
+```sh
+cargo run --locked --release --features simd --example benchmark -- ./media
+```
 
-MP4 video stays intact. With a separate M4A track, only the audio is eligible for compression. Both sizes count both files.
+The benchmark scans subfolders, deduplicates each format by SHA-256 and prints aggregate CSV only. Each file gets one warm-up and three timed round trips. The table shows the median of the per-file medians, including file I/O and excluding verification.
 
-## Audio
-
-| Format | Input (MB) | Packet (MB) | Saved | Compress (ms) | Restore (ms) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| M4A · AAC music | 15.545 | 9.652 | 37.91% | 1,565.8 | 60.9 |
-| WAV · PCM speech | 17.280 | 14.796 | 14.38% | 238.5 | 122.9 |
-
-## How we measured
-
-The [Rust benchmark](../examples/benchmark.rs) measures lossless file transfers on synthetic inputs. It never converts WAV to AAC or re-encodes video. PNG restore includes writing a new PNG from the decoded pixels.
-
-Each time is the median of five runs after one warm-up, including file I/O. We verified decoded pixels and bit depth for PNG and exact bytes for other files, including separate audio. Results vary with content, hardware and compiler settings. The distributed packages prioritize binary size.
-
-To reproduce on macOS, install the Samantha voice, FFmpeg with libx264 and cwebp with TIFF support. Run `cargo run --locked --release --features simd --example benchmark` from the repository root.
-
-1 MB = 1,000,000 bytes. Savings use exact byte counts before rounding. When the input stays intact, the 36-byte header is too small to show at this precision.
+Every round trip checks the restored file against the original. For plain PNGs re-encoded by a pixel transform, the benchmark also accepts matching dimensions, color type, bit depth and decoded pixels. It reports those matches separately from byte-exact results.

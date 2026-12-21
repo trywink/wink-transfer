@@ -1,195 +1,189 @@
-//! Reproducible local file measurements. No network or user media.
+//! Local file benchmark. Print only aggregate measurements.
 #[cfg(not(unix))]
 fn main() {
-    eprintln!("The file benchmark requires macOS and the tools listed in docs/PERFORMANCE.md");
+    eprintln!("This example requires the Unix file API.");
+    std::process::exit(1);
 }
 
 #[cfg(unix)]
 fn main() {
-    use std::{fs, io::Cursor, path::Path, process::Command, time::Instant};
-    use wink_transfer::{compress_file, decompress_file};
-
-    fn decode(bytes: &[u8]) -> (png::OutputInfo, Vec<u8>) {
-        let mut reader = png::Decoder::new(Cursor::new(bytes)).read_info().unwrap();
-        let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
-        let info = reader.next_frame(&mut pixels).unwrap();
-        (info, pixels)
-    }
-
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path().canonicalize().unwrap();
-    for script in ["benchmark-images.sh", "benchmark-av.sh"] {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("examples")
-            .join(script);
-        assert!(Command::new("sh")
-            .arg(path)
-            .arg(&dir)
-            .stdout(std::process::Stdio::null())
-            .status()
-            .unwrap()
-            .success());
-    }
-    images(&dir);
-    println!("file,source_bytes,packet_bytes,saved_pct,compress_ms,restore_ms,wire_codec");
-    for (kind, name) in [
-        (1, "color.png"),
-        (1, "alpha.png"),
-        (1, "frame.png"),
-        (1, "gradient.png"),
-        (4, "frame.jpg"),
-        (5, "frame.heic"),
-        (6, "frame.webp"),
-        (2, "music.m4a"),
-        (7, "note.wav"),
-        (3, "clip.mp4"),
-        (8, "clip.mov"),
-        (3, "clip.mp4 + narration.m4a"),
-    ] {
-        let (main, side) = name
-            .split_once(" + ")
-            .map_or((name, None), |(main, audio)| (main, Some(dir.join(audio))));
-        let source = dir.join(main);
-        let audio = side.as_ref().map(|file| fs::read(file).unwrap());
-        let input = fs::read(&source).unwrap();
-        let size = input.len() + audio.as_ref().map_or(0, Vec::len);
-        assert!(size > 10_000_000, "{name} must exceed 10 MB");
-        let original = (kind == 1).then(|| decode(&input));
-        let packet = dir.join("packet");
-        let output = dir.join("out");
-        let mut pack = vec![];
-        let mut restore = vec![];
-        let mut first = None;
-        for i in 0..6 {
-            let start = Instant::now();
-            compress_file(kind, &source, side.as_deref(), &packet).unwrap();
-            let elapsed = start.elapsed();
-            let start = Instant::now();
-            let restored_kind = decompress_file(&packet, &output).unwrap();
-            let decoded = start.elapsed();
-            if i > 0 {
-                pack.push(elapsed);
-                restore.push(decoded);
-            }
-            assert_eq!(restored_kind, kind);
-            let restored = fs::read(output.join("main")).unwrap();
-            if let Some((before, pixels)) = &original {
-                let (after, result) = decode(&restored);
-                assert_eq!(
-                    (after.width, after.height, after.color_type, after.bit_depth),
-                    (
-                        before.width,
-                        before.height,
-                        before.color_type,
-                        before.bit_depth
-                    )
-                );
-                assert_eq!(&result, pixels);
-            } else {
-                assert_eq!(restored, input);
-            }
-            if let Some(sound) = &audio {
-                assert_eq!(&fs::read(output.join("audio")).unwrap(), sound);
-            }
-            let bytes = fs::read(&packet).unwrap();
-            assert_eq!(first.get_or_insert_with(|| bytes.clone()), &bytes);
-            fs::remove_dir_all(&output).unwrap();
-            fs::remove_file(&packet).unwrap();
-        }
-        pack.sort();
-        restore.sort();
-        let bytes = first.unwrap();
-        println!(
-            "{name},{},{},{:.5},{:.3},{:.3},{}",
-            size,
-            bytes.len(),
-            100.0 * (1.0 - bytes.len() as f64 / size as f64),
-            pack[2].as_secs_f64() * 1000.0,
-            restore[2].as_secs_f64() * 1000.0,
-            bytes[5]
-        );
+    if bench::run().is_err() {
+        eprintln!("Benchmark failed. Check input folders, supported files and free disk space.");
+        std::process::exit(1);
     }
 }
 
 #[cfg(unix)]
-fn images(dir: &std::path::Path) {
-    // A shaded color chart with deterministic, spatially varying grain.
-    for (name, width, height, depth, color) in [
-        (
-            "frame.png",
-            4096,
-            2304,
-            png::BitDepth::Eight,
-            png::ColorType::Rgb,
-        ),
-        (
-            "gradient.png",
-            1920,
-            1080,
-            png::BitDepth::Sixteen,
-            png::ColorType::Rgba,
-        ),
-        (
-            "alpha.png",
-            2400,
-            1680,
-            png::BitDepth::Eight,
-            png::ColorType::Rgba,
-        ),
-        (
-            "color.png",
-            2688,
-            1920,
-            png::BitDepth::Eight,
-            png::ColorType::Rgb,
-        ),
-    ] {
-        let mut state = 0x1234_5678u32;
-        let mut noise = || {
-            state ^= state << 13;
-            state ^= state >> 17;
-            state ^= state << 5;
-            (state & 255) as u16
-        };
-        let mut pixels = Vec::new();
-        for y in 0..height {
-            for x in 0..width {
-                let base = [
-                    x * 128 / width,
-                    y * 128 / height,
-                    (x + y) * 128 / (width + height),
-                ];
-                let grain = noise() & 127;
-                for (index, channel) in base.into_iter().enumerate() {
-                    if depth == png::BitDepth::Eight {
-                        let offset = if name != "frame.png" && index == 2 {
-                            noise() & 127
-                        } else {
-                            grain
-                        };
-                        pixels.push((channel as u16 + offset) as u8);
-                    } else {
-                        pixels.extend(((channel as u16 * 512) + noise()).to_be_bytes());
-                    }
+mod bench {
+    use sha2::{Digest, Sha256};
+    use std::{
+        collections::HashSet,
+        fs::{self, File},
+        io::{self, BufReader, Read},
+        path::{Path, PathBuf},
+        time::Instant,
+    };
+    use wink_transfer::{compress_file, decompress_file};
+
+    const FORMATS: [(&str, u32); 3] = [("PNG", 1), ("M4A", 2), ("MP4", 3)];
+
+    #[derive(Default)]
+    struct Group {
+        seen: HashSet<[u8; 32]>,
+        original: u64,
+        packed: u64,
+        exact: usize,
+        encode: Vec<f64>,
+        restore: Vec<f64>,
+    }
+
+    fn digest(path: &Path) -> io::Result<[u8; 32]> {
+        let mut hash = Sha256::new();
+        io::copy(&mut File::open(path)?, &mut hash)?;
+        Ok(hash.finalize().into())
+    }
+
+    fn pixels(path: &Path) -> io::Result<(u32, u32, png::ColorType, png::BitDepth, Vec<u8>)> {
+        let mut reader = png::Decoder::new(BufReader::new(File::open(path)?)).read_info()?;
+        let mut data = vec![
+            0;
+            reader
+                .output_buffer_size()
+                .ok_or(io::ErrorKind::InvalidData)?
+        ];
+        let info = reader.next_frame(&mut data)?;
+        data.truncate(info.buffer_size());
+        Ok((
+            info.width,
+            info.height,
+            info.color_type,
+            info.bit_depth,
+            data,
+        ))
+    }
+
+    fn verify(
+        kind: u32,
+        source: &Path,
+        hash: [u8; 32],
+        packet: &Path,
+        main: &Path,
+    ) -> io::Result<bool> {
+        if digest(main)? == hash {
+            return Ok(true);
+        }
+        // Only plain PNG pixel transforms may change the encoded file.
+        let mut header = [0; 6];
+        File::open(packet)?.read_exact(&mut header)?;
+        if kind == 1
+            && &header[..5] == b"WNKT\x01"
+            && matches!(header[5], 1 | 2)
+            && pixels(source)? == pixels(main)?
+        {
+            return Ok(false);
+        }
+        Err(io::ErrorKind::InvalidData.into())
+    }
+
+    fn median(times: &mut [f64]) -> f64 {
+        times.sort_unstable_by(f64::total_cmp);
+        (times[times.len() / 2] + times[(times.len() - 1) / 2]) / 2.
+    }
+
+    impl Group {
+        fn measure(&mut self, kind: u32, source: &Path) -> io::Result<()> {
+            let hash = digest(source)?;
+            if !self.seen.insert(hash) {
+                return Ok(());
+            }
+            let mut enc = [0.; 3];
+            let mut dec = [0.; 3];
+            let mut warm = None;
+            for iteration in 0..=3 {
+                let tmp = tempfile::tempdir()?;
+                let packet = tmp.path().join("packet");
+                let out = tmp.path().join("restored");
+                let start = Instant::now();
+                compress_file(kind, source, None, &packet)
+                    .map_err(|_| io::ErrorKind::InvalidData)?;
+                let encoded = start.elapsed();
+                let start = Instant::now();
+                let restored =
+                    decompress_file(&packet, &out).map_err(|_| io::ErrorKind::InvalidData)?;
+                let decoded = start.elapsed();
+                if restored != kind || out.join("audio").exists() {
+                    return Err(io::ErrorKind::InvalidData.into());
                 }
-                if depth == png::BitDepth::Sixteen {
-                    pixels.extend((u16::MAX - noise()).to_be_bytes());
-                } else if color == png::ColorType::Rgba {
-                    pixels.push((1 + x * 254 / width) as u8);
+                let size = packet.metadata()?.len();
+                let exact = verify(kind, source, hash, &packet, &out.join("main"))?;
+                tmp.close()?;
+                if iteration == 0 {
+                    warm = Some((size, exact));
+                    self.original += source.metadata()?.len();
+                    self.packed += size;
+                    self.exact += usize::from(exact);
+                } else {
+                    if warm != Some((size, exact)) {
+                        return Err(io::ErrorKind::InvalidData.into());
+                    }
+                    enc[iteration - 1] = encoded.as_secs_f64() * 1000.;
+                    dec[iteration - 1] = decoded.as_secs_f64() * 1000.;
+                }
+            }
+            self.encode.push(median(&mut enc));
+            self.restore.push(median(&mut dec));
+            Ok(())
+        }
+
+        fn print(&mut self, format: &str) {
+            let count = self.seen.len();
+            if count == 0 {
+                return;
+            }
+            let saved = 100. * (1. - self.packed as f64 / self.original as f64);
+            println!(
+                "{format},{count},{},{},{saved:.4},{:.3},{:.3},{:.3},{:.3},{},{}",
+                self.original,
+                self.packed,
+                median(&mut self.encode),
+                median(&mut self.restore),
+                self.encode.iter().sum::<f64>(),
+                self.restore.iter().sum::<f64>(),
+                self.exact,
+                count - self.exact
+            );
+        }
+    }
+
+    pub(super) fn run() -> io::Result<()> {
+        let mut folders: Vec<_> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+        let mut groups: [Group; 3] = Default::default();
+        while let Some(folder) = folders.pop() {
+            for entry in fs::read_dir(folder.canonicalize()?)? {
+                let entry = entry?;
+                let ty = entry.file_type()?;
+                let path = entry.path();
+                if ty.is_dir() {
+                    folders.push(path);
+                } else if ty.is_file() {
+                    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+                        continue;
+                    };
+                    for (group, (name, kind)) in groups.iter_mut().zip(FORMATS) {
+                        if ext.eq_ignore_ascii_case(name) {
+                            group.measure(kind, &path)?;
+                        }
+                    }
                 }
             }
         }
-        let mut encoder = png::Encoder::new(
-            std::fs::File::create(dir.join(name)).unwrap(),
-            width,
-            height,
-        );
-        encoder.set_color(color);
-        encoder.set_depth(depth);
-        encoder
-            .write_header()
-            .unwrap()
-            .write_image_data(&pixels)
-            .unwrap();
+        if groups.iter().all(|g| g.seen.is_empty()) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        println!("format,files,input_bytes,packet_bytes,saved_pct,median_encode_ms,median_restore_ms,total_encode_ms,total_restore_ms,exact_files,pixel_equivalent_files");
+        for (group, (name, _)) in groups.iter_mut().zip(FORMATS) {
+            group.print(name);
+        }
+        Ok(())
     }
 }

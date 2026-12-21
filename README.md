@@ -12,10 +12,6 @@ Pack on one platform. Restore on another.</p>
   <a href="#web"><img src="docs/assets/web.svg" alt="Web"></a>
 </p>
 
-[Install prebuilt packages](docs/INSTALLATION.md) · [GitHub Releases](https://github.com/trywink/wink-transfer/releases)
-
-The examples use [default compression](docs/CODECS.md#default-encoding). It selects a lossless encoding for each file.
-
 ## Swift
 
 [Set up Swift Package Manager](docs/INSTALLATION.md#swift) for iOS or macOS on ARM64. [Run the example](bindings/swift/README.md#run-the-example) · [Swift Testing](bindings/swift/Tests/FileTests/PNGExample.swift)
@@ -53,5 +49,7 @@ const restored = await transfer.restore(packet)
 ```
 
 ## How does it work?
+
+The examples use [default compression](docs/CODECS.md#default-encoding). It selects a lossless encoding for each file.
 
 ![Swift, Kotlin and Web call Rust, which selects a lossless codec, wraps the result in a WNKT packet and restores it on any client.](docs/assets/architecture.svg)

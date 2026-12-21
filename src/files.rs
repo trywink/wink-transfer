@@ -2,8 +2,8 @@
 //! Unchanged data (in particular the video track) is streamed to staged output.
 mod streaming;
 use crate::{
-    codec::Selection, image, media, packet, Codec, CodecError, CodecResult, CodecSupport, Error,
-    Result, MAX,
+    codec::Selection, media, packet, Codec, CodecError, CodecResult, CodecSupport, Error, Result,
+    MAX,
 };
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -270,11 +270,7 @@ pub fn decompress_file(input: &Path, output_dir: &Path) -> Result<u32> {
         return Err(Error::Invalid);
     }
     if let Some(b) = body {
-        let decoded = if kind == 1 {
-            image::decompress(codec, &b, om)?
-        } else {
-            media::decompress(&b, om)?
-        };
+        let decoded = crate::decode_main(kind, codec, &b, om)?;
         main.write_all(&decoded)?;
     }
     main.flush()?;

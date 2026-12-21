@@ -4,10 +4,10 @@ import java.io.File
 
 /** Reversible transfer of pre-encoded files. Run off the UI thread. */
 object WinkTransfer {
-    enum class Codec { Default, Uncompressed, WebPLossless, DeltaBrotli6, Brotli9 }
+    enum class Codec { Default, Uncompressed, WebPLossless, DeltaBrotli6, Brotli9, PngExact, DeltaPcm }
 
     /** A receiver advertises concrete formats, never an automatic selection. */
-    enum class ReceiverCodec { Uncompressed, WebPLossless, DeltaBrotli6, Brotli9 }
+    enum class ReceiverCodec { Uncompressed, WebPLossless, DeltaBrotli6, Brotli9, PngExact, DeltaPcm }
 
     enum class Failure { InvalidInput, LimitExceeded, Unsupported, InvalidBuffer, Internal, IO, OutputExists }
     class TransferFailed(val reason: Failure) : IllegalArgumentException("Wink Transfer failed ($reason)")

@@ -48,6 +48,19 @@ assert.deepEqual(wink.view(second), new Uint8Array(8).fill(11));
 wink.release(second);
 
 const hasCode = code => e => e instanceof WinkError && e.code === code;
+// Mono PCM16 at 16 kHz, with 8192 little-endian samples.
+const ramp = new Uint8Array(44 + 16384);
+ramp.set(Buffer.from('UklGRiRAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQBAAAA=', 'base64'));
+const samples = new DataView(ramp.buffer, 44);
+for (let i = 0; i < 8192; ++i) samples.setInt16(i * 2, i * 3, true);
+const pcm = {kind: Kind.WAV, input: ramp, codec: Codec.DELTA_PCM};
+const delta = wink.compress({...pcm, receiver: [Codec.DELTA_PCM]});
+assert.equal(delta[5], 5);
+assert.deepEqual(wink.decompress(delta).main, ramp);
+assert.throws(() => wink.compress({...pcm, receiver: [Codec.BROTLI9]}), hasCode('codecUnavailable'));
+assert.throws(() => wink.compress({...pcm, codec: Codec.PNG_EXACT}), hasCode('codecUnavailable'));
+assert.notEqual(wink.compress({kind: Kind.WAV, input: ramp, receiver: [Codec.UNCOMPRESSED, Codec.BROTLI9]})[5], 5);
+
 const voice = new Uint8Array(4096).fill(42);
 const audio = {kind: Kind.AUDIO, input: voice};
 const explicit = {...audio, codec: Codec.BROTLI9};

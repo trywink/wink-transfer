@@ -3,6 +3,7 @@ export type MediaKind = typeof Kind[keyof typeof Kind];
 export declare const Codec: Readonly<{
   DEFAULT: 'default'; UNCOMPRESSED: 'uncompressed'; WEBP_LOSSLESS: 'webpLossless';
   DELTA_BROTLI6: 'deltaBrotli6'; BROTLI9: 'brotli9';
+  PNG_EXACT: 'pngExact'; DELTA_PCM: 'deltaPcm';
 }>;
 export type Codec = typeof Codec[keyof typeof Codec];
 export type ReceiverCodec = Exclude<Codec, 'default'>;
@@ -14,8 +15,9 @@ export type Media<T> = {
   receiver?: readonly ReceiverCodec[];
 } & (
   | { kind: 0; audio?: never; codec?: CommonCodec }
-  | { kind: 1; audio?: never; codec?: CommonCodec | 'webpLossless' | 'deltaBrotli6' }
-  | { kind: 2 | 4 | 5 | 6 | 7 | 8; audio?: never; codec?: CommonCodec | 'brotli9' }
+  | { kind: 1; audio?: never; codec?: CommonCodec | 'webpLossless' | 'deltaBrotli6' | 'pngExact' }
+  | { kind: 7; audio?: never; codec?: CommonCodec | 'brotli9' | 'deltaPcm' }
+  | { kind: 2 | 4 | 5 | 6 | 8; audio?: never; codec?: CommonCodec | 'brotli9' }
   | { kind: 3; audio?: T; codec?: CommonCodec }
   | { kind: 3; audio: T; codec: CommonCodec | 'brotli9' }
 );

@@ -2,6 +2,9 @@
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
+# Match the minimum versions in Package.swift when compiling C dependencies.
+export MACOSX_DEPLOYMENT_TARGET=11.0
+export IPHONEOS_DEPLOYMENT_TARGET=13.0
 export CARGO_TARGET_DIR="$ROOT/target-apple"
 mkdir -p "$HERE/Artifacts"
 work=$(mktemp -d "$HERE/Artifacts/.build-XXXXXXXX")

@@ -1,9 +1,12 @@
 //! Portable transfer framing. The caller authenticates the envelope before unpacking.
 mod codec;
 pub use codec::{Codec, CodecError, CodecResult, CodecSupport};
+mod deflate;
 mod ffi;
 #[cfg(unix)]
 mod files;
+mod idot;
+mod pcm;
 #[cfg(unix)]
 pub use files::{
     compress_file, compress_file_with_codec, decompress_file, packet_size, packet_size_with_codec,
@@ -71,16 +74,25 @@ pub fn pack_with_codec(
     packet::encode(kind, wire, main, side, input.len(), audio.len()).map_err(CodecError::Native)
 }
 
+fn decode_main(kind: u32, codec: u8, data: &[u8], expected: usize) -> Result<Vec<u8>> {
+    match (kind, codec) {
+        (1, 1 | 2) => image::decompress(codec, data, expected),
+        (2 | 4..=8, 3) => media::decompress(data, expected),
+        (1, 4) => idot::decompress(data, expected),
+        (7, 5) => pcm::decompress(data, expected),
+        _ => Err(Error::Unsupported),
+    }
+}
+
 /// Lossless for opaque bytes. A transformed PNG may have a different file encoding.
 pub fn unpack(data: &[u8]) -> Result<(u32, Vec<u8>, Vec<u8>)> {
     let p = packet::decode(data)?;
     let (main, audio) = match (p.kind, p.codec) {
         (0..=8, 0) => (p.main.to_vec(), p.audio.to_vec()),
-        (1, 1 | 2) => (
-            image::decompress(p.codec, p.main, p.original_main)?,
+        (_, 1..=5) if p.kind != 3 => (
+            decode_main(p.kind, p.codec, p.main, p.original_main)?,
             Vec::new(),
         ),
-        (2 | 4..=8, 3) => (media::decompress(p.main, p.original_main)?, Vec::new()),
         (3, 3) => (
             p.main.to_vec(),
             media::decompress(p.audio, p.original_audio)?,

@@ -29,6 +29,8 @@ struct Sample {
         case "webp": codec = .webPLossless
         case "delta": codec = .deltaBrotli6
         case "brotli": codec = .brotli9
+        case "png-exact": codec = .pngExact
+        case "delta-pcm": codec = .deltaPcm
         default: throw Failure("Unknown codec in \(row)")
         }
         id = try leaf(fields[0])

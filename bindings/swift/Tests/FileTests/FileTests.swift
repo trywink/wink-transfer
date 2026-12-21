@@ -51,6 +51,37 @@ extension FileTests {
         }
     }
 
+    func testDeltaPcm() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("ramp.wav")
+        // Mono PCM16 at 16 kHz, with 8192 little-endian samples.
+        var wav = try XCTUnwrap(Data(base64Encoded: "UklGRiRAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQBAAAA="))
+        for i in 0..<8192 {
+            wav.append(UInt8(truncatingIfNeeded: i * 3))
+            wav.append(UInt8((i * 3) >> 8))
+        }
+        try wav.write(to: source)
+        let media = Media.wav(source)
+        let packet = try WinkTransfer.compress(media, to: root.appendingPathComponent("ramp.wnkt"),
+                                               codec: .deltaPcm, receiver: [.deltaPcm])
+        let data = try Data(contentsOf: packet.file)
+        XCTAssertEqual(data[5], 5)
+        XCTAssertEqual(try WinkTransfer.packetSize(for: media, codec: .deltaPcm), Int64(data.count))
+        guard case let .wav(restored) = try WinkTransfer.restore(packet, to: root.appendingPathComponent("out")) else {
+            return XCTFail("Expected WAV")
+        }
+        XCTAssertEqual(try Data(contentsOf: restored), wav)
+        XCTAssertThrowsError(try WinkTransfer.packetSize(for: media, codec: .deltaPcm, receiver: [.brotli9])) {
+            XCTAssertEqual($0 as? CodecError, .codecUnavailable)
+        }
+        XCTAssertThrowsError(try WinkTransfer.packetSize(for: media, codec: .pngExact)) {
+            XCTAssertEqual($0 as? CodecError, .codecUnavailable)
+        }
+    }
+
     func testWholeFileCodecs() throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)

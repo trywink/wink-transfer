@@ -36,6 +36,8 @@ pub(super) fn encode(
     audio: Option<Track>,
     target: Option<(&Path, &Path)>,
 ) -> CodecResult<usize> {
+    // A block is not a standalone PNG or RIFF file.
+    let supported = supported.for_blocks();
     let head = header(
         kind,
         main.original,
@@ -149,8 +151,8 @@ pub(super) fn decode(
             let n = left.min(BLOCK);
             frame.resize(packet::HEADER, 0);
             src.read_exact(&mut frame)?;
-            let (k, _, m, a, om, oa, _) = packet::parse_header(&frame)?;
-            if k != inner || om != n || m > n || a != 0 || oa != 0 {
+            let (k, wire, m, a, om, oa, _) = packet::parse_header(&frame)?;
+            if !matches!(wire, 0 | 3) || k != inner || om != n || m > n || a != 0 || oa != 0 {
                 return Err(Error::Invalid);
             }
             hash.update(&frame);

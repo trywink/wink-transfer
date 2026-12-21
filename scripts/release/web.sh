@@ -46,6 +46,22 @@ export CARGO_PROFILE_RELEASE_PANIC=abort
 export CARGO_PROFILE_RELEASE_STRIP=symbols
 
 cd "$root"
+# Apple ar discards WebAssembly objects. Use LLVM for the bundled zlib.
+if [ -z "${AR_wasm32_unknown_unknown:-}" ]; then
+    if command -v llvm-ar >/dev/null 2>&1; then
+        AR_wasm32_unknown_unknown=$(command -v llvm-ar)
+    elif command -v brew >/dev/null 2>&1 && [ -x "$(brew --prefix llvm)/bin/llvm-ar" ]; then
+        AR_wasm32_unknown_unknown="$(brew --prefix llvm)/bin/llvm-ar"
+    else
+        echo "Install LLVM with llvm-ar before building the web archive." >&2
+        exit 1
+    fi
+    export AR_wasm32_unknown_unknown
+    clang_path="$(dirname "$AR_wasm32_unknown_unknown")/clang"
+    if [ -x "$clang_path" ] && [ -z "${CC_wasm32_unknown_unknown:-}" ]; then
+        export CC_wasm32_unknown_unknown="$clang_path"
+    fi
+fi
 cargo build --locked --release --target wasm32-unknown-unknown -j 2
 wasm="$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/wink_transfer.wasm"
 node bindings/wasm/smoke.mjs "$wasm"
