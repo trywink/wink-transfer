@@ -16,7 +16,14 @@ The default strategy compares payload sizes before adding headers. It keeps the 
 
 Use Swift `.uncompressed`, Kotlin `Codec.Uncompressed` or Web `Codec.UNCOMPRESSED` to skip compression. The file bytes stay intact.
 
-The [WNKT header](../src/WIRE.md) records the packet version, media type, encoding and file lengths. A CRC32 checksum helps detect accidental corruption. Inputs up to 64 MiB use a 36-byte header. Larger inputs use a stream header and a header per block.
+## The WNKT Header
+
+Every packet starts with a WNKT header, including packets created after an optional conversion. It identifies the version, media type and file lengths. The receiver reads the encoding from the packet and checks CRC32 to detect accidental corruption. You only need to call `restore`.
+
+- **Up to 64 MiB** of combined input, one 36-byte header describes the entire payload.
+- **Above 64 MiB**, a 32-byte stream header describes the files. Each 4 MiB block has its own 36-byte header and encoding. The final block of each file can be shorter. A 4-byte checksum closes the stream.
+
+[Packet layout and field definitions](../src/WIRE.md)
 
 ## Optional conversion
 
@@ -33,17 +40,17 @@ Check `jpeg`, `aac`, `h264` and `hevc` before offering a conversion. These flags
 
 ## Measured examples
 
-[Measured savings](PERFORMANCE.md) use synthetic inputs of about 10 MB and include packet overhead. Lossless figures come from the shared core. Lossy figures apply only to the tested encoder and settings.
+[Default encoding measurements](PERFORMANCE.md) include packet overhead for synthetic inputs above 10 MB. Optional conversions were measured separately on samples around 10 MB. Their results depend on the encoder and settings.
 
 | Media | Input | Encoding → restored format | Lossy? | Measured savings |
 | --- | --- | --- | --- | ---: |
 | Image | PNG, RGB8 or RGBA8 | Lossless WebP → PNG | No | 24.14% on RGB8 |
-| Image | PNG, RGBA16 | Delta + Brotli 6 → PNG | No | 11.89% |
+| Image | PNG, RGBA16 | Delta + Brotli 6 → PNG | No | 10.52% |
 | Image | JPEG | JPEG → JPEG | Yes | Swift 24.81% · JVM 56.29% · Web 66.80% |
 | Image | HEIC | JPEG → JPEG | Yes | Swift 17.09% · JVM 57.10% · Chrome could not decode |
 | Image | WebP | JPEG → JPEG | Yes | Swift 24.47% · JVM 56.75% · Web 66.50% |
-| Audio | AAC in M4A | Brotli 9 → M4A | No | 37.46% on synthesized music |
-| Audio | WAV speech | Brotli 9 → WAV | No | 14.81% |
+| Audio | AAC in M4A | Brotli 9 → M4A | No | 37.91% on synthesized music |
+| Audio | WAV speech | Brotli 9 → WAV | No | 14.93% |
 | Audio | WAV speech | AAC → M4A | Yes | Swift 95.72% at 32 kb/s · JVM 82.60% at 128 kb/s |
 | Video | MP4 + separate M4A | Brotli 9 on audio → MP4 + M4A | No | 0.03% |
 | Video | MOV | Brotli 9 → MOV | No | 0.14% |

@@ -54,16 +54,14 @@ const restored = await transfer.restore(packet)
 
 ## Performance
 
-Four examples from synthetic media on an Apple M3 Max. Packet sizes include the header.
+Default lossless compression on an Apple M3 Max. Packet sizes include headers.
 
-| Input | Encoding | Platform | Original | Packet | Saved |
-| --- | --- | --- | ---: | ---: | ---: |
-| PNG image | Lossless WebP | Web | 9.94 MB | 7.54 MB | **24.14%** |
-| WAV speech | Lossless Brotli | Swift | 9.98 MB | 8.51 MB | **14.81%** |
-| WAV speech | Lossy AAC | Swift | 9.98 MB | 0.43 MB | **95.72%** |
-| MOV video | Lossy HEVC + AAC | Swift | 10.27 MB | 2.38 MB | **76.83%** |
-
-Lossy conversion is opt-in. The two WAV rows use the same recording.
+| Sample | Input | Packet | Saved |
+| --- | ---: | ---: | ---: |
+| PNG image | 14.30 MB | 10.85 MB | **24.14%** |
+| M4A music | 15.55 MB | 9.65 MB | **37.91%** |
+| WAV speech | 17.28 MB | 14.70 MB | **14.93%** |
+| MOV video | 22.90 MB | 22.86 MB | **0.14%** |
 
 [All benchmarks and methodology](docs/PERFORMANCE.md) · [Choosing an encoding](docs/CODECS.md) · [Compatibility tests](conformance/README.md)
 
@@ -71,7 +69,7 @@ Lossy conversion is opt-in. The two WAV rows use the same recording.
 
 Swift and Kotlin call native Rust through a C interface. Kotlin reaches it through JNI. [Swift on Linux](bindings/swift/LINUX.md) uses a source build without Apple’s media frameworks. In a browser, a JavaScript worker calls the same Rust core compiled to WebAssembly.
 
-For example, to send an eligible 16-bit RGBA PNG from iOS to Android, Rust uses `png` to read the pixels, computes the difference from the previous pixel in each color and alpha channel and passes them to `brotli`. Your app sends the [WNKT packet](src/WIRE.md). On Android, Rust verifies the checksum and reverses the transform to restore the PNG.
+For example, to send an eligible 16-bit RGBA PNG from iOS to Android, Rust uses `png` to read the pixels, computes per-channel differences between adjacent pixels and passes those differences to `brotli`. Your app sends the [WNKT packet](docs/CODECS.md#the-wnkt-header). On Android, Rust verifies the checksum and reverses the transform to restore the PNG.
 
 Above 64 MiB, native Rust or the browser worker splits the input into 4 MiB blocks. Rust processes each block. [Lossy conversion](docs/CODECS.md#optional-conversion) is optional and happens on the sender before packing.
 

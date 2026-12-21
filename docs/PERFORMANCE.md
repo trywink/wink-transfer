@@ -1,47 +1,39 @@
-# File performance
+# Default encoding performance
 
-Each synthetic input is about **10 MB** (1 MB = 1,000,000 bytes). Measurements include the packet header. Savings equal 100 × (input − packet) / input. Results depend on content and hardware.
+Every input exceeds **10 MB**. The [default strategy](CODECS.md#default-encoding) ran on an Apple M3 Max with all lossless encodings enabled. Packet sizes include [WNKT headers](CODECS.md#the-wnkt-header).
 
-## Automatic lossless compression
+## Images
 
-The shared Rust core ran on an Apple M3 Max. Each row gives the median of five timed runs after one warm-up. Times include file I/O and exclude verification, cleanup and network transfer.
+| Format | Input (MB) | Packet (MB) | Saved | Compress (ms) | Restore (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PNG · RGB8 | 14.301 | 10.849 | 24.14% | 72.6 | 376.0 |
+| PNG · RGBA8 | 11.475 | 8.985 | 21.70% | 65.7 | 485.8 |
+| PNG · RGBA16 | 10.938 | 9.788 | 10.52% | 392.0 | 615.0 |
+| JPEG | 13.992 | 13.992 | No savings | 96.3 | 3.7 |
+| HEIC | 13.165 | 13.165 | No savings | 88.3 | 3.3 |
+| WebP | 13.325 | 13.325 | No savings | 89.5 | 3.4 |
 
-| Input | Input (bytes) | Packet (bytes) | Size change | Compress (ms) | Restore (ms) | Stored as |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| color.png | 9,939,379 | 7,539,735 | 24.14% smaller | 48.694 | 257.864 | Lossless WebP |
-| gradient.png | 9,468,363 | 8,342,742 | 11.89% smaller | 388.488 | 986.959 | Delta + Brotli 6 |
-| music.m4a | 10,103,575 | 6,319,002 | 37.46% smaller | 962.639 | 41.605 | Brotli 9 |
-| note.wav | 9,984,078 | 8,505,295 | 14.81% smaller | 961.999 | 67.602 | Brotli 9 |
-| clip.mov | 10,269,565 | 10,254,944 | 0.14% smaller | 86.644 | 7.469 | Brotli 9 |
-| clip.mp4 + narration.m4a | 10,258,823 | 10,256,013 | 0.03% smaller | 6.776 | 4.065 | Brotli 9 on audio |
+The RGB8 and RGBA8 charts used lossless WebP. The RGBA16 chart used pixel differences and Brotli. A separate 4096 × 2304 RGB8 chart (13.992 MB) had no savings because it exceeded the 16 MiB decoded pixel limit.
 
-Six of the eleven samples became smaller. The table shows those six. In a WebAssembly worker with OPFS, Chrome 159 compressed `color.png` in 104.3 ms and restored it pixel for pixel in 470.4 ms (medians of five runs).
+## Video
 
-## Optional lossy conversion
+| Format | Input (MB) | Packet (MB) | Saved | Compress (ms) | Restore (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| MOV · H.264 + AAC | 22.896 | 22.863 | 0.14% | 203.3 | 10.7 |
+| MP4 · H.264 | 22.310 | 22.310 | No savings | 5.2 | 5.7 |
+| MP4 + separate M4A | 22.872 | 22.866 | 0.03% | 16.0 | 8.7 |
 
-Each cell shows the final packet size in bytes. These conversions produce a new file. All measured outputs were restored and decoded. The encoders use different settings, so the sizes do not establish equivalent quality.
+MP4 video stays intact. With a separate M4A track, only the audio is eligible for compression. Both sizes count both files.
 
-| Input → output | Input (bytes) | Swift (bytes) | Kotlin/JVM (bytes) | Chrome (bytes) |
-| --- | ---: | ---: | ---: | ---: |
-| JPEG → JPEG | 10,282,520 | 7,731,054 | 4,494,220 | 3,414,199 |
-| HEIC → JPEG | 9,681,864 | 8,027,002 | 4,153,711 | Decoder unavailable |
-| WebP → JPEG | 9,975,566 | 7,534,076 | 4,314,200 | 3,341,750 |
-| WAV → AAC in M4A | 9,984,078 | 427,174 | 1,737,585 | Not measured |
-| MOV → MP4 | 10,269,565 | 2,379,541 | 4,061,402 | Not measured |
+## Audio
 
-- [Swift](../bindings/swift/README.md#opt-in-to-lossy-conversion) used JPEG quality 0.8, AAC at 32 kb/s and HEVC at 900 kb/s with AAC audio. Median conversion and packing took 1,496 ms for speech and 3,113 ms for video over five timed runs after one warm-up.
-- [Kotlin/JVM](../bindings/kotlin/README.md#optional-lossy-conversion-on-desktop) used FFmpeg with JPEG quality scale 4, AAC at 128 kb/s and H.264 at CRF 23.
-- [Chrome 159](../bindings/wasm/README.md#opt-in-to-a-lossy-conversion) used canvas JPEG quality 0.8.
+| Format | Input (MB) | Packet (MB) | Saved | Compress (ms) | Restore (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| M4A · AAC music | 15.545 | 9.652 | 37.91% | 1,507.5 | 60.4 |
+| WAV · PCM speech | 17.280 | 14.701 | 14.93% | 2,012.7 | 119.8 |
 
-## Reproduce the lossless table
+## How we measured
 
-On macOS, install Rust, FFmpeg with libx264, cwebp with TIFF support and the Samantha voice for `say`. Run from the repository root.
+Each time is the median of five runs after one warm-up, including file I/O. We verified decoded pixels and bit depth for PNG and exact bytes for other files, including separate audio. The [benchmark](../examples/benchmark.rs) generates synthetic inputs. Results vary with content and hardware.
 
-```sh
-cargo run --locked --release --features simd --example benchmark
-```
-
-The [benchmark](../examples/benchmark.rs) generates temporary files, verifies each round trip and prints CSV. It compares decoded pixels and bit depth for PNG and exact bytes for all other inputs, including the separate audio track. Encoder versions can change file sizes. The run used FFmpeg 9.0.1.
-
-- **Images** include two RGB8 charts and a 1920 × 1080 RGBA16 gradient with seeded grain. [JPEG, HEIC and WebP](../examples/benchmark-images.sh) share one 4608 × 3072 test pattern.
-- **[Audio and video](../examples/benchmark-av.sh)** use 104 seconds of synthesized mono speech at 48 kHz, a 312-second synthetic stereo arpeggio and a 20-second H.264 test pattern at 960 × 540 and 30 fps. MOV adds AAC narration to the silent MP4. The split-track row counts both files.
+1 MB = 1,000,000 bytes. Savings use exact byte counts before rounding. When the input stays intact, the 36-byte header is too small to show at this precision.

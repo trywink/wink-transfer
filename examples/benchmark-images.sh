@@ -7,8 +7,8 @@ out=$(CDPATH= cd -- "$1" && pwd)
 work=$(mktemp -d "$out/.images-XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-# All three encoders receive the same 4608 × 3072 test chart with seeded grain.
-ffmpeg -v error -filter_threads 1 -f lavfi -i testsrc2=size=4608x3072:rate=1 \
+# All three encoders receive the same 5376 × 3584 test chart with seeded grain.
+ffmpeg -v error -filter_threads 1 -f lavfi -i testsrc2=size=5376x3584:rate=1 \
     -vf 'noise=alls=55:all_seed=137:allf=u,format=rgb24' \
     -frames:v 1 -compression_algo raw -update 1 "$work/source.tiff"
 sips -s format jpeg -s formatOptions 90 "$work/source.tiff" --out "$work/frame.jpg" >/dev/null
@@ -18,8 +18,8 @@ cwebp -quiet -q 98 -m 2 "$work/source.tiff" -o "$work/frame.webp"
 for image in "$work"/frame.*; do
     size=$(wc -c < "$image")
     echo "${image##*/} $size bytes"
-    if [ "$size" -lt 9000000 ] || [ "$size" -gt 11000000 ]; then
-        echo "Expected 9–11 MB. Check encoder versions." >&2
+    if [ "$size" -le 10000000 ]; then
+        echo "Expected more than 10 MB. Check encoder versions." >&2
         exit 1
     fi
 done

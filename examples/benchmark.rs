@@ -34,6 +34,7 @@ fn main() {
     println!("file,source_bytes,packet_bytes,saved_pct,compress_ms,restore_ms,wire_codec");
     for (kind, name) in [
         (1, "color.png"),
+        (1, "alpha.png"),
         (1, "frame.png"),
         (1, "gradient.png"),
         (4, "frame.jpg"),
@@ -52,10 +53,7 @@ fn main() {
         let audio = side.as_ref().map(|file| fs::read(file).unwrap());
         let input = fs::read(&source).unwrap();
         let size = input.len() + audio.as_ref().map_or(0, Vec::len);
-        assert!(
-            (9_000_000..=11_000_000).contains(&size),
-            "{name} outside 9–11 MB"
-        );
+        assert!(size > 10_000_000, "{name} must exceed 10 MB");
         let original = (kind == 1).then(|| decode(&input));
         let packet = dir.join("packet");
         let output = dir.join("out");
@@ -119,8 +117,8 @@ fn images(dir: &std::path::Path) {
     for (name, width, height, depth, color) in [
         (
             "frame.png",
-            3456,
-            1944,
+            4096,
+            2304,
             png::BitDepth::Eight,
             png::ColorType::Rgb,
         ),
@@ -132,9 +130,16 @@ fn images(dir: &std::path::Path) {
             png::ColorType::Rgba,
         ),
         (
+            "alpha.png",
+            2400,
+            1680,
+            png::BitDepth::Eight,
+            png::ColorType::Rgba,
+        ),
+        (
             "color.png",
-            2240,
-            1600,
+            2688,
+            1920,
             png::BitDepth::Eight,
             png::ColorType::Rgb,
         ),
@@ -157,7 +162,7 @@ fn images(dir: &std::path::Path) {
                 let grain = noise() & 127;
                 for (index, channel) in base.into_iter().enumerate() {
                     if depth == png::BitDepth::Eight {
-                        let offset = if name == "color.png" && index == 2 {
+                        let offset = if name != "frame.png" && index == 2 {
                             noise() & 127
                         } else {
                             grain
@@ -168,7 +173,9 @@ fn images(dir: &std::path::Path) {
                     }
                 }
                 if depth == png::BitDepth::Sixteen {
-                    pixels.extend(u16::MAX.to_be_bytes());
+                    pixels.extend((u16::MAX - noise()).to_be_bytes());
+                } else if color == png::ColorType::Rgba {
+                    pixels.push((1 + x * 254 / width) as u8);
                 }
             }
         }
