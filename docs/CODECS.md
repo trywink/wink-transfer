@@ -29,7 +29,7 @@ Lossless PNG encoding restores the pixels and bit depth. Brotli restores the exa
 | MP4 | Uncompressed | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | MP4 + M4A | Brotli 9 on audio | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | MOV | Brotli 5 (default) or 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| MP4 | HEVC 900 kbit/s + optional AAC 16 kbit/s → MP4 | Yes | Native | Native | — | — | — | — | — |
+| MP4 | H.264 or HEVC at 900 kbit/s + optional AAC 16 kbit/s → MP4 | Yes | Native | Native | — | — | — | — | — |
 | MOV, silent | H.264 → MP4 | Yes | Native | Native | Native | FFmpeg | All | Chrome | All |
 | MOV with audio | H.264 → MP4 | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | Chrome, Edge |
 | MOV | HEVC → MP4 | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | — |

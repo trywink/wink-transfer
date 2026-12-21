@@ -1,6 +1,7 @@
 #if canImport(AVFoundation) && canImport(ImageIO) && (os(macOS) || os(iOS))
 import Foundation
 import XCTest
+import os
 import AVFoundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -85,15 +86,72 @@ final class LossyTests: XCTestCase {
     }
 
     func testVoiceRecording() async throws {
-        try await checkRecording(video: false)
+        try await checkRecording(expected: nil)
     }
 
     func testScreenRecording() async throws {
         try XCTSkipUnless(WinkTransfer.capabilities().hevc, "HEVC encoder unavailable")
-        try await checkRecording(video: true)
+        try await checkRecording(expected: kCMVideoCodecType_HEVC)
     }
 
-    private func checkRecording(video: Bool) async throws {
+    func testH264ScreenRecording() async throws {
+        try XCTSkipUnless(WinkTransfer.capabilities().h264, "H.264 encoder unavailable")
+        try await checkRecording(expected: kCMVideoCodecType_H264)
+    }
+
+    func testRecordingFailureStage() async throws {
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        do {
+            try await WinkTransfer.transcode(.h264900AAC16(missing), to: missing.appendingPathExtension("mp4"))
+            XCTFail("Accepted missing input")
+        } catch {
+            XCTAssertEqual(RecordingFailureStage.classify(error), .input)
+        }
+        XCTAssertEqual(RecordingFailureStage.classify(PreparationError.encoding), .encoding)
+        XCTAssertEqual(RecordingFailureStage.classify(PreparationError.invalidOutput), .validation)
+        XCTAssertEqual(RecordingFailureStage.classify(CancellationError()), .cancelled)
+    }
+
+    func testNativeCauseAndCancellation() async throws {
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let reports = OSAllocatedUnfairLock(initialState: [RecordingDiagnostic]())
+        let record: @Sendable (RecordingDiagnostic) -> Void = { report in
+            reports.withLock { $0.append(report) }
+        }
+        let output = missing.appendingPathExtension("mp4")
+        do {
+            try await WinkTransfer.transcode(.h264900AAC16(missing), to: output, diagnostics: record)
+            XCTFail("Accepted missing source")
+        } catch {
+            XCTAssertEqual(error as? PreparationError, .invalidInput)
+        }
+        let diagnostic = try XCTUnwrap(reports.withLock { $0.first })
+        XCTAssertEqual(diagnostic.operation, .inputAttributes)
+        XCTAssertEqual(diagnostic.stage, .input)
+        XCTAssertEqual(diagnostic.cause?.domain, NSCocoaErrorDomain)
+        XCTAssertFalse(String(describing: diagnostic).contains(missing.lastPathComponent))
+        XCTAssertFalse(String(reflecting: diagnostic).contains(missing.lastPathComponent))
+        do {
+            try await WinkTransfer.transcode(.aac16(missing), to: output, diagnostics: record)
+            XCTFail("Accepted wrong output extension")
+        } catch {
+            XCTAssertEqual(error as? WinkError, .invalidPath)
+        }
+        XCTAssertEqual(reports.withLock { $0.last?.stage }, .output)
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await WinkTransfer.transcode(.h264900AAC16(missing), to: output, diagnostics: record)
+        }
+        do {
+            try await task.value
+            XCTFail("Ignored cancellation")
+        } catch is CancellationError {}
+        XCTAssertEqual(reports.withLock { $0.count }, 2)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output.path))
+    }
+
+    private func checkRecording(expected: CMVideoCodecType?) async throws {
+        let video = expected != nil
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: false)
@@ -103,7 +161,19 @@ final class LossyTests: XCTestCase {
         else { try makeTone(at: source, seconds: 2) }
         let original = try Data(contentsOf: source)
         let file = root.appendingPathComponent(video ? "movie.mp4" : "voice.m4a")
-        let converted = try await WinkTransfer.transcode(video ? .hevc900AAC16(source) : .aac16(source), to: file)
+        let conversion: RecordingConversion
+        switch expected {
+        case kCMVideoCodecType_H264: conversion = .h264900AAC16(source)
+        case kCMVideoCodecType_HEVC: conversion = .hevc900AAC16(source)
+        default: conversion = .aac16(source)
+        }
+        let converted = try await WinkTransfer.transcode(conversion, to: file)
+        do {
+            try await WinkTransfer.transcode(conversion, to: file)
+            XCTFail("Overwrote existing output")
+        } catch {
+            XCTAssertEqual(RecordingFailureStage.classify(error), .output)
+        }
         let packet = try WinkTransfer.compress(converted, to: root.appendingPathComponent("packet"))
         let restored = try WinkTransfer.restore(packet, to: root.appendingPathComponent("restored"))
         let result: URL
@@ -124,10 +194,10 @@ final class LossyTests: XCTestCase {
         let stream = try XCTUnwrap(CMAudioFormatDescriptionGetStreamBasicDescription(format)).pointee
         XCTAssertEqual(stream.mSampleRate, 16_000)
         XCTAssertEqual(stream.mChannelsPerFrame, 1)
-        if video {
+        if let expected {
             let tracks = try await asset.loadTracks(withMediaType: .video)
             let formats = try await XCTUnwrap(tracks.first).load(.formatDescriptions)
-            XCTAssertEqual(CMFormatDescriptionGetMediaSubType(try XCTUnwrap(formats.first)), kCMVideoCodecType_HEVC)
+            XCTAssertEqual(CMFormatDescriptionGetMediaSubType(try XCTUnwrap(formats.first)), expected)
         }
     }
 

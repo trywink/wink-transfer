@@ -4,13 +4,13 @@ Use the prebuilt **WinkTransfer** library on ARM64 Macs running macOS 11+, iOS 1
 
 ## macOS and iOS
 
-The examples use [release 0.1.1](https://github.com/trywink/wink-transfer/releases/tag/0.1.1).
+The examples use [release 0.1.2](https://github.com/trywink/wink-transfer/releases/tag/0.1.2).
 
 In Xcode, add `https://github.com/trywink/wink-transfer.git`, choose **Exact Version** and link **WinkTransfer** to your app. For Swift tools 5.9+, use these entries in `Package.swift`.
 
 ```swift
 // Package dependencies
-.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.1")
+.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.2")
 
 // App target dependencies
 .product(name: "WinkTransfer", package: "wink-transfer")
@@ -23,7 +23,7 @@ SwiftPM downloads the matching XCFramework and verifies its checksum.
 The [Swift Testing example](Tests/FileTests/PNGExample.swift) checks that the packet is smaller for [this PNG](Tests/FileTests/Stripes.png) and that every restored pixel matches. Use Xcode 16+ on Apple silicon. Download the standalone package with its bundled test into a fresh directory.
 
 ```sh
-curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.1/WinkTransfer-SwiftPM.zip
+curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.2/WinkTransfer-SwiftPM.zip
 unzip WinkTransfer-SwiftPM.zip -d WinkTransfer
 swift test --package-path WinkTransfer --filter pngRoundTrip
 ```
@@ -112,8 +112,13 @@ On macOS 13+ and iOS 16+, use AVFoundation to write a new playable file. These c
 
 ```swift
 let voice = try await WinkTransfer.transcode(.aac16(m4aURL), to: voiceURL)
-let movie = try await WinkTransfer.transcode(.hevc900AAC16(mp4URL), to: movieURL)
+let movie = try await WinkTransfer.transcode(.h264900AAC16(mp4URL), to: movieURL)
 let packet = try WinkTransfer.compress(movie, to: packetURL)
 ```
 
-Use a single audio track for M4A, or one video track and at most one audio track for MP4. Silent video stays silent. The targets are mono AAC at 16 kbit/s and HEVC at 900 kbit/s. Encoding depends on device support. Restoring the packet returns the converted recording.
+Use a single audio track for M4A, or one video track and at most one audio track for MP4. Silent video stays silent. The targets are mono AAC at 16 kbit/s and H.264 at 900 kbit/s. Choose `.hevc900AAC16(mp4URL)` for HEVC at the same target bitrate. Encoding depends on device support. Restoring the packet returns the converted recording.
+
+
+To diagnose a failed conversion without logging a filename or system error message, call `RecordingFailureStage.classify(error)` inside `catch`. For example, `.encoding` indicates an encoder failure, `.validation` indicates that the generated file failed playback checks, and `.output` covers storage errors and existing destinations. Handle `.cancelled` separately from failures.
+
+For the exact operation, use the `transcode(_:to:diagnostics:)` overload. The callback receives one `RecordingDiagnostic` on failure and none on cancellation. Its `stage` distinguishes malformed destination paths from input errors. The optional original `cause` can contain private paths. Keep it local and never print it. The system log contains only the codec, operation, approved error domains and numeric codes, with up to two underlying causes.

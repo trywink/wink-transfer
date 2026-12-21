@@ -3,6 +3,19 @@ import Foundation
 import Darwin
 @preconcurrency import AVFoundation
 
+/// The individual step at which a recording conversion failed.
+public enum RecordingOperation: Sendable, Equatable {
+    case inputPath, outputPath, inputAttributes, destination
+    case inputAsset, inputVideoTracks, inputAudioTracks, validateTracks
+    case inputDuration, inputGeometry, inputRange, staging
+    case createReader, createWriter, configureTracks, pipeline
+    case validate, permissions, publish, startWriting
+    case startReading, deadline, writerStatus, readerStatus
+    case append, readSample, noProgress, finishReading
+    case finishDeadline, finishWriting, validateDuration, validateSamples
+    case validateTimeline, validateGeometry, validateVideo, validateAudio
+}
+
 @available(macOS 13, iOS 16, *)
 extension WinkTransfer {
     /// Playback capabilities, independent of the WNKT packet transforms.
@@ -49,10 +62,23 @@ extension WinkTransfer {
         case decoding, encoding, pipeline, invalidOutput, outputIO
     }
 
+    private struct NativeFailure: Error {
+        let operation: RecordingOperation
+        let mapped: Error
+        let cause: Error?
+
+        init(_ operation: RecordingOperation, _ mapped: Error, _ cause: Error?) {
+            self.operation = operation
+            self.mapped = mapped
+            self.cause = cause
+        }
+    }
+
     /// Transcode a local recording to a new MP4 or M4A. This lossy operation
     /// leaves the source intact. The caller decides whether to use the result.
     package static func compress(native media: NativeMedia, to output: URL,
-                                receiver: NativeReceiver = .all) async throws {
+                                receiver: NativeReceiver = .all,
+                                diagnostics: (@Sendable (RecordingOperation, Error, NSError?) -> Void)? = nil) async throws {
         try Task.checkCancellation()
         let input: URL
         let video: NativeVideoCodec?
@@ -66,34 +92,45 @@ extension WinkTransfer {
             (input, video, audio) = (url, nil, sound)
         }
         let suffix = video == nil ? "m4a" : "mp4"
-        _ = try pathBytes(input)
-        _ = try pathBytes(output)
-        guard output.pathExtension.lowercased() == suffix,
-              input.standardizedFileURL != output.standardizedFileURL else { throw WinkError.invalidPath }
         let fm = FileManager.default
+        var operation: RecordingOperation = .inputPath
         var failure = PreparationError.invalidInput
         do {
+            _ = try pathBytes(input)
+            operation = .outputPath
+            _ = try pathBytes(output)
+            guard output.pathExtension.lowercased() == suffix,
+                  input.standardizedFileURL != output.standardizedFileURL else { throw WinkError.invalidPath }
+            operation = .inputAttributes
             let attributes = try fm.attributesOfItem(atPath: input.path)
             guard attributes[.type] as? FileAttributeType == .typeRegular,
                   (attributes[.size] as? NSNumber)?.int64Value ?? 0 > 0 else { throw PreparationError.invalidInput }
+            operation = .destination
             guard !fm.fileExists(atPath: output.path) else { throw WinkError.outputExists }
+            operation = .inputAsset
             let asset = AVURLAsset(url: input, options: [
                 AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue,
                 AVURLAssetPreferPreciseDurationAndTimingKey: true
             ])
+            operation = .inputVideoTracks
             let videos = try await asset.loadTracks(withMediaType: .video)
+            operation = .inputAudioTracks
             let audios = try await asset.loadTracks(withMediaType: .audio)
+            operation = .validateTracks
             guard videos.count == (video == nil ? 0 : 1),
                   video == nil ? audios.count == 1 : audios.count <= 1 else { throw PreparationError.unsupportedTracks }
             guard audios.isEmpty || receiver.contains(.aac) else { throw CodecError.codecUnavailable }
+            operation = .inputDuration
             let duration = try await asset.load(.duration)
             guard duration.seconds.isFinite, duration.seconds > 0 else { throw PreparationError.invalidInput }
+            operation = .inputGeometry
             let geometry: VideoGeometry?
             if let source = videos.first {
                 geometry = try await VideoGeometry(source)
             } else {
                 geometry = nil
             }
+            operation = .inputRange
             let videoRange = try await videos.first?.load(.timeRange)
             let audioRange = try await audios.first?.load(.timeRange)
             for range in [videoRange, audioRange].compactMap({ $0 }) {
@@ -105,14 +142,18 @@ extension WinkTransfer {
             // AVAssetWriter creates its own file. Keep the staging directory private
             // and publish only a validated result, without replacing an existing path.
             failure = .outputIO
+            operation = .staging
             let directory = output.deletingLastPathComponent().appendingPathComponent(".wink-" + UUID().uuidString)
             try fm.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
             defer { try? fm.removeItem(at: directory) }
             let staged = directory.appendingPathComponent("media." + suffix)
             failure = .decoding
+            operation = .createReader
             let reader = try AVAssetReader(asset: asset)
             failure = .encoding
+            operation = .createWriter
             let writer = try AVAssetWriter(outputURL: staged, fileType: video == nil ? .m4a : .mp4)
+            operation = .configureTracks
             var tracks: [Track] = []
             if let source = videos.first, let video, let geometry {
                 let track = try Track(source: source, reader: reader, writer: writer, type: .video,
@@ -128,24 +169,33 @@ extension WinkTransfer {
                                                  AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: audio.bitRate]))
             }
             failure = .pipeline
+            operation = .pipeline
             try await transcode(reader, writer, tracks: tracks, duration: duration)
             failure = .invalidOutput
+            operation = .validate
             try await validate(staged, duration: duration, video: video, geometry: geometry, videoRange: videoRange,
-                               audio: audio, audioRange: audioRange)
+                               audio: audio, audioRange: audioRange, operation: &operation)
             failure = .outputIO
+            operation = .permissions
             try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: staged.path)
             try Task.checkCancellation()
             guard renamex_np(staged.path, output.path, UInt32(RENAME_EXCL)) == 0 else {
-                if errno == EEXIST { throw WinkError.outputExists }
-                throw PreparationError.outputIO
+                let code = errno
+                let mapped: Error = code == EEXIST ? WinkError.outputExists : PreparationError.outputIO
+                throw NativeFailure(.publish, mapped, NSError(domain: NSPOSIXErrorDomain, code: Int(code)))
             }
         } catch {
-            // Foundation and AVFoundation errors may include full local paths.
             try Task.checkCancellation()
+            let detail: NativeFailure
             switch error {
-            case is CancellationError, is WinkError, is CodecError, is PreparationError: throw error
-            default: throw failure
+            case is CancellationError: throw CancellationError()
+            case let reported as NativeFailure: detail = reported
+            case is WinkError, is CodecError, is PreparationError:
+                detail = NativeFailure(operation, error, nil)
+            default: detail = NativeFailure(operation, failure, error)
             }
+            diagnostics?(detail.operation, detail.mapped, detail.cause as NSError?)
+            throw detail.mapped
         }
     }
 
@@ -230,8 +280,8 @@ extension WinkTransfer {
             if writer.status == .writing { writer.cancelWriting() }
         }
         try Task.checkCancellation()
-        guard writer.startWriting() else { throw PreparationError.encoding }
-        guard reader.startReading() else { throw PreparationError.decoding }
+        guard writer.startWriting() else { throw NativeFailure(.startWriting, PreparationError.encoding, writer.error) }
+        guard reader.startReading() else { throw NativeFailure(.startReading, PreparationError.decoding, reader.error) }
         writer.startSession(atSourceTime: .zero)
         var pending = Set(tracks.indices)
         var received = Set<Int>()
@@ -239,19 +289,19 @@ extension WinkTransfer {
         let start = ContinuousClock.now
         while !pending.isEmpty {
             try Task.checkCancellation()
-            guard start.duration(to: .now) < .seconds(300) else { throw PreparationError.pipeline }
-            guard writer.status == .writing else { throw PreparationError.encoding }
-            guard reader.status != .failed, reader.status != .cancelled else { throw PreparationError.decoding }
+            guard start.duration(to: .now) < .seconds(300) else { throw NativeFailure(.deadline, PreparationError.pipeline, writer.error) }
+            guard writer.status == .writing else { throw NativeFailure(.writerStatus, PreparationError.encoding, writer.error) }
+            guard reader.status != .failed, reader.status != .cancelled else { throw NativeFailure(.readerStatus, PreparationError.decoding, reader.error) }
             var progress = false
             for index in tracks.indices where pending.contains(index) {
                 let track = tracks[index]
                 guard track.input.isReadyForMoreMediaData else { continue }
                 if let sample = track.output.copyNextSampleBuffer() {
-                    guard track.input.append(sample) else { throw PreparationError.encoding }
+                    guard track.input.append(sample) else { throw NativeFailure(.append, PreparationError.encoding, writer.error) }
                     received.insert(index)
                 } else {
                     guard reader.status != .failed, received.contains(index) else {
-                        throw PreparationError.decoding
+                        throw NativeFailure(.readSample, PreparationError.decoding, reader.error)
                     }
                     track.input.markAsFinished()
                     pending.remove(index)
@@ -261,20 +311,20 @@ extension WinkTransfer {
             if progress {
                 lastProgress = .now
             } else {
-                guard lastProgress.duration(to: .now) < .seconds(60) else { throw PreparationError.pipeline }
+                guard lastProgress.duration(to: .now) < .seconds(60) else { throw NativeFailure(.noProgress, PreparationError.pipeline, writer.error) }
                 try await Task.sleep(for: .milliseconds(5))
             }
         }
-        guard reader.status == .completed else { throw PreparationError.decoding }
+        guard reader.status == .completed else { throw NativeFailure(.finishReading, PreparationError.decoding, reader.error) }
         writer.endSession(atSourceTime: duration)
         writer.finishWriting(completionHandler: {})
         let finishStart = ContinuousClock.now
         while writer.status == .writing {
             try Task.checkCancellation()
-            guard finishStart.duration(to: .now) < .seconds(60) else { throw PreparationError.pipeline }
+            guard finishStart.duration(to: .now) < .seconds(60) else { throw NativeFailure(.finishDeadline, PreparationError.pipeline, writer.error) }
             try await Task.sleep(for: .milliseconds(10))
         }
-        guard writer.status == .completed else { throw PreparationError.encoding }
+        guard writer.status == .completed else { throw NativeFailure(.finishWriting, PreparationError.encoding, writer.error) }
     }
 
     // A long video can hide a truncated audio track or vice versa. Check the
@@ -288,9 +338,11 @@ extension WinkTransfer {
     }
 
     private static func validate(_ url: URL, duration: CMTime, video: NativeVideoCodec?, geometry: VideoGeometry?, videoRange: CMTimeRange?,
-                                 audio: NativeAudioCodec, audioRange: CMTimeRange?) async throws {
+                                 audio: NativeAudioCodec, audioRange: CMTimeRange?, operation: inout RecordingOperation) async throws {
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        operation = .validateDuration
         let actual = try await asset.load(.duration)
+        operation = .validateTracks
         let videos = try await asset.loadTracks(withMediaType: .video)
         let audios = try await asset.loadTracks(withMediaType: .audio)
         // A standalone M4A can report the encoded AAC extent, including
@@ -299,6 +351,7 @@ extension WinkTransfer {
         var presentationDuration = actual
         var playable: CMTime?
         if videoRange == nil, audioRange != nil, actual.seconds > duration.seconds {
+            operation = .validateSamples
             let sound = try AVAudioFile(forReading: url)
             let rate = CMTimeScale(audio.rate)
             let frames = CMTime(value: sound.length, timescale: rate)
@@ -309,22 +362,26 @@ extension WinkTransfer {
                 playable = frames
             }
         }
+        operation = .validateTimeline
         guard (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) > 0,
               matches(CMTimeRange(start: .zero, duration: presentationDuration), CMTimeRange(start: .zero, duration: duration)),
               videos.count == (videoRange == nil ? 0 : 1), audios.count == (audioRange == nil ? 0 : 1) else {
             throw PreparationError.invalidOutput
         }
         if let track = videos.first, let videoRange {
+            operation = .validateGeometry
             let layout: VideoGeometry
             do { layout = try await VideoGeometry(track) }
             catch is CancellationError { throw CancellationError() }
-            catch { throw PreparationError.invalidOutput }
+            catch { throw NativeFailure(.validateGeometry, PreparationError.invalidOutput, error) }
+            operation = .validateVideo
             let formats = try await track.load(.formatDescriptions)
             guard let video, layout == geometry, matches(try await track.load(.timeRange), videoRange),
                   !formats.isEmpty, formats.allSatisfy({ CMFormatDescriptionGetMediaSubType($0) == video.subtype })
             else { throw PreparationError.invalidOutput }
         }
         if let track = audios.first, let audioRange {
+            operation = .validateAudio
             let formats = try await track.load(.formatDescriptions)
             var trackRange = try await track.load(.timeRange)
             if let playable, CMTimeCompare(trackRange.duration, actual) == 0 {
