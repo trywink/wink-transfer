@@ -9,6 +9,7 @@ public enum LossyCodec: Sendable {
     case jpeg(quality: Double)
     case aac32
     case hevc900
+    case h264900
 }
 
 public enum ImagePreparationError: Error, Equatable {
@@ -40,10 +41,11 @@ extension WinkTransfer {
             let output = staging.appendingPathComponent("audio.m4a")
             try await WinkTransferBridge.WinkTransfer.compress(native: .audio(url, codec: .aac32), to: output)
             converted = .audio(output)
-        case let (.mov(url), .hevc900):
+        case let (.mov(url), .hevc900), let (.mov(url), .h264900):
+            let profile: Bridge.NativeVideoCodec = if case .h264900 = codec { .h264900 } else { .hevc900 }
             let output = staging.appendingPathComponent("movie.mp4")
             try await WinkTransferBridge.WinkTransfer.compress(
-                native: .video(url, codec: .hevc900, audio: .aac32), to: output)
+                native: .video(url, codec: profile, audio: .aac32), to: output)
             converted = .video(output)
         default: throw CodecError.codecUnavailable
         }

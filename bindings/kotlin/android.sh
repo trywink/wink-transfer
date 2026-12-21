@@ -4,6 +4,11 @@ set -eu
 : "${JAVA_HOME:?Set JAVA_HOME to a JDK}"
 KOTLINC=${KOTLINC:-kotlinc}
 cd "$(dirname "$0")/../.."
+if [ -z "${ANDROID_JAR:-}" ]; then
+  : "${ANDROID_HOME:?Set ANDROID_HOME or ANDROID_JAR}"
+  ANDROID_JAR=$(find "$ANDROID_HOME/platforms" -name android.jar -type f | LC_ALL=C sort | tail -1)
+fi
+[ -f "$ANDROID_JAR" ] || { echo "Install an Android SDK platform or set ANDROID_JAR" >&2; exit 2; }
 case $(uname -s) in
  Darwin) host=darwin-x86_64 ;;
  Linux) host=linux-x86_64 ;;
@@ -20,7 +25,9 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$out" "$work/jni/arm64-v8a"
 "$cc" -std=c11 -Oz -Wall -Wextra -Werror -fPIC -shared -Iinclude bindings/kotlin/wink_transfer_jni.c "$CARGO_TARGET_DIR/aarch64-linux-android/release/libwink_transfer.a" -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,defs -Wl,-z,max-page-size=16384 -Wl,-soname,libwink_transfer_jni.so -ldl -llog -lm -o "$work/jni/arm64-v8a/libwink_transfer_jni.so"
 "$bin/llvm-strip" --strip-unneeded "$work/jni/arm64-v8a/libwink_transfer_jni.so"
-"$KOTLINC" bindings/kotlin/WinkTransfer.kt bindings/kotlin/NativeFiles.kt -jvm-target 1.8 -d "$work/classes.jar"
+"$KOTLINC" bindings/kotlin/WinkTransfer.kt bindings/kotlin/NativeFiles.kt \
+  bindings/kotlin/LossyProfile.kt bindings/kotlin/AndroidTransfer.kt bindings/kotlin/AndroidCodecs.kt \
+  -cp "$ANDROID_JAR" -jvm-target 1.8 -d "$work/classes.jar"
 mkdir -p "$work/META-INF"
 cp LICENSE "$work/META-INF/"
 if [ -f THIRD_PARTY_NOTICES.md ]; then

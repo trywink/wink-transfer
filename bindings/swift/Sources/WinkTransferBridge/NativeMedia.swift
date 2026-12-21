@@ -7,7 +7,7 @@ import Darwin
 extension WinkTransfer {
     /// Playback capabilities, independent of the WNKT packet transforms.
     package enum NativeReceiver: Sendable {
-        case hevc, aac, all
+        case hevc, h264, aac, all
 
         func contains(_ codec: NativeReceiver) -> Bool {
             self == .all || self == codec
@@ -19,6 +19,12 @@ extension WinkTransfer {
         case `default`, hevc900
         /// Experimental 900 kbit/s HEVC with a five-second maximum keyframe interval.
         case hevc900GOP5
+        case h264900
+
+        fileprivate var encoder: AVVideoCodecType { self == .h264900 ? .h264 : .hevc }
+        fileprivate var subtype: CMVideoCodecType {
+            self == .h264900 ? kCMVideoCodecType_H264 : kCMVideoCodecType_HEVC
+        }
     }
 
     package enum NativeAudioCodec: Sendable {
@@ -53,7 +59,7 @@ extension WinkTransfer {
         let audio: NativeAudioCodec
         switch media {
         case let .video(url, profile, sound):
-            guard receiver.contains(.hevc) else { throw CodecError.codecUnavailable }
+            guard receiver.contains(profile == .h264900 ? .h264 : .hevc) else { throw CodecError.codecUnavailable }
             (input, video, audio) = (url, profile, sound)
         case let .audio(url, sound):
             guard receiver.contains(.aac) else { throw CodecError.codecUnavailable }
@@ -124,7 +130,7 @@ extension WinkTransfer {
             failure = .pipeline
             try await transcode(reader, writer, tracks: tracks, duration: duration)
             failure = .invalidOutput
-            try await validate(staged, duration: duration, geometry: geometry, videoRange: videoRange,
+            try await validate(staged, duration: duration, video: video, geometry: geometry, videoRange: videoRange,
                                audio: audio, audioRange: audioRange)
             failure = .outputIO
             try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: staged.path)
@@ -143,7 +149,7 @@ extension WinkTransfer {
         }
     }
 
-    /// The HEVC input uses 4:2:0 samples. AVFoundation can silently round odd
+    /// The video encoder uses 4:2:0 samples. AVFoundation can silently round odd
     /// dimensions down. Check both the coded and displayed geometry.
     private struct VideoGeometry: Equatable {
         let width: Int
@@ -189,7 +195,7 @@ extension WinkTransfer {
             var options: [String: Any] = [AVVideoAverageBitRateKey: 900_000]
             if profile == .hevc900GOP5 { options[AVVideoMaxKeyFrameIntervalDurationKey] = 5.0 }
             var settings: [String: Any] = [
-                AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: width, AVVideoHeightKey: height,
+                AVVideoCodecKey: profile.encoder, AVVideoWidthKey: width, AVVideoHeightKey: height,
                 AVVideoCompressionPropertiesKey: options
             ]
             if horizontalSpacing != verticalSpacing {
@@ -281,7 +287,7 @@ extension WinkTransfer {
             abs(actual.duration.seconds - source.duration.seconds) <= tolerance
     }
 
-    private static func validate(_ url: URL, duration: CMTime, geometry: VideoGeometry?, videoRange: CMTimeRange?,
+    private static func validate(_ url: URL, duration: CMTime, video: NativeVideoCodec?, geometry: VideoGeometry?, videoRange: CMTimeRange?,
                                  audio: NativeAudioCodec, audioRange: CMTimeRange?) async throws {
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let actual = try await asset.load(.duration)
@@ -313,10 +319,10 @@ extension WinkTransfer {
             do { layout = try await VideoGeometry(track) }
             catch is CancellationError { throw CancellationError() }
             catch { throw PreparationError.invalidOutput }
-            guard layout == geometry, matches(try await track.load(.timeRange), videoRange),
-                  try await track.load(.formatDescriptions).allSatisfy({
-                      CMFormatDescriptionGetMediaSubType($0) == kCMVideoCodecType_HEVC
-                  }) else { throw PreparationError.invalidOutput }
+            let formats = try await track.load(.formatDescriptions)
+            guard let video, layout == geometry, matches(try await track.load(.timeRange), videoRange),
+                  !formats.isEmpty, formats.allSatisfy({ CMFormatDescriptionGetMediaSubType($0) == video.subtype })
+            else { throw PreparationError.invalidOutput }
         }
         if let track = audios.first, let audioRange {
             let formats = try await track.load(.formatDescriptions)

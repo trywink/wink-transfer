@@ -33,6 +33,7 @@ writeFileSync('package.json', JSON.stringify({
     './wink_transfer.wasm': './wink_transfer.wasm',
   },
   files: ['index.mjs', 'index.d.mts', 'internal/wink.mjs', 'wink_transfer.wasm',
+          'internal/mediabunny.min.mjs', 'internal/mediabunny.LICENSE', 'internal/mediabunny.SOURCE.md',
           'example.html', 'example.worker.mjs', 'THIRD_PARTY_NOTICES.md'],
 }, null, 2) + '\n');
 JS
@@ -51,6 +52,35 @@ node bindings/wasm/smoke.mjs "$wasm"
 mkdir -p "$stage/internal"
 cp "$wasm" LICENSE bindings/wasm/index.mjs bindings/wasm/index.d.mts "$stage/"
 cp bindings/wasm/internal/wink.mjs "$stage/internal/"
+# Separate, unmodified container adapter. Verify the archive before reading any member.
+source_url=https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz
+digest=250b5175d647f969745d4eab351d39a3a0bd2039eac1c0444ebe87e4d301b2c2
+archive="$stage/mediabunny.tgz"
+if [ -n "${WINK_MEDIABUNNY_TGZ:-}" ]; then
+    cp "$WINK_MEDIABUNNY_TGZ" "$archive"
+else
+    curl -fsSL --proto '=https' --retry 3 "$source_url" -o "$archive"
+fi
+node --input-type=module - "$archive" "$digest" <<'JS'
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+const [, , path, digest] = process.argv;
+if (createHash('sha256').update(readFileSync(path)).digest('hex') !== digest)
+    throw Error('Mediabunny archive checksum mismatch');
+JS
+tar -xOf "$archive" package/dist/bundles/mediabunny.min.mjs > "$stage/internal/mediabunny.min.mjs"
+tar -xOf "$archive" package/LICENSE > "$stage/internal/mediabunny.LICENSE"
+cat > "$stage/internal/mediabunny.SOURCE.md" <<DOC
+# Mediabunny 1.66.8
+
+Copyright (c) 2026-present, Vanilagy and contributors.
+
+The unmodified mediabunny.min.mjs module is distributed under the
+[Mozilla Public License 2.0](mediabunny.LICENSE). The corresponding TypeScript
+source is in package/src in the [upstream archive]($source_url).
+
+Archive SHA-256 $digest
+DOC
 if [ -f THIRD_PARTY_NOTICES.md ]; then
     cp THIRD_PARTY_NOTICES.md "$stage/"
 fi

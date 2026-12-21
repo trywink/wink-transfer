@@ -2,7 +2,7 @@
 
 To integrate Wink Transfer, [install the release packages](../docs/INSTALLATION.md). Only the test drivers need compiling when using release assets.
 
-Each sender packs 18 files or file pairs. Each receiver restores every sender’s packets. The suite compares decoded samples, dimensions, bit depth and alpha for transformed PNGs, and SHA-256 for byte-preserving paths including separate audio. It tests lossless transfer. Playback and optional lossy conversions need separate checks.
+Each sender runs 18 default cases and 19 explicit selections. The suite checks the stored encoding for every explicit selection, including lossless WebP, delta with Brotli, Brotli on whole files or separate audio, and uncompressed packets. Each receiver restores every sender’s packets. The suite compares decoded samples, dimensions, bit depth and alpha for transformed PNGs, and SHA-256 for byte-preserving paths including separate audio. The cross-platform comparison tests lossless transfer. Browser jobs also report which optional conversions restored a file of the expected type. Unavailable encoders and unsupported source tracks are reported separately. These checks do not guarantee playback.
 
 | Environment | Coverage |
 | --- | --- |

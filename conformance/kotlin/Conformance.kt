@@ -1,6 +1,7 @@
 import dev.trywink.transfer.WinkTransfer
 import dev.trywink.transfer.WinkTransfer.Media
 import dev.trywink.transfer.WinkTransfer.TransferPacket
+import dev.trywink.transfer.WinkTransfer.Codec
 import java.io.File
 
 private fun component(name: String): String {
@@ -26,7 +27,15 @@ fun main(args: Array<String>) {
     check(cases.isNotEmpty()) { "Empty corpus" }
     for (line in cases) {
         val fields = line.split('\t')
-        require(fields.size == 4) { "Expected four fields in $line" }
+        require(fields.size in 4..5) { "Unexpected fields in $line" }
+        val codec = when (fields.getOrNull(4)) {
+            null -> Codec.Default
+            "uncompressed" -> Codec.Uncompressed
+            "webp" -> Codec.WebPLossless
+            "delta" -> Codec.DeltaBrotli6
+            "brotli" -> Codec.Brotli9
+            else -> error("Unknown codec in $line")
+        }
         val (caseId, kind, filename, sidecar) = fields
         val main = File(input, component(filename))
         val audio = if (sidecar == "-") null else File(input, component(sidecar))
@@ -45,7 +54,7 @@ fun main(args: Array<String>) {
         for (sender in senders) {
             val packet = File(sender, "${component(caseId)}.wnkt")
             if (encode) {
-                val encoded = WinkTransfer.compress(media, packet)
+                val encoded = WinkTransfer.compress(media, packet, codec)
                 check(encoded.file == packet && packet.length() > 0) { "Missing $packet" }
             } else {
                 val parent = File(root, "restored/$id/${sender.name}").ensureDirectory()

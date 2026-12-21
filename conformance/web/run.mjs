@@ -26,7 +26,7 @@ const browserType = playwright[channel ? 'chromium' : browserName];
 
 const files = new Map([
   ['worker.mjs',new URL('./worker.mjs',import.meta.url)],
-  ...['index.mjs','internal/wink.mjs','wink_transfer.wasm'].map(name => [name,resolve(web,name)]),
+  ...['index.mjs','internal/wink.mjs','internal/mediabunny.min.mjs','wink_transfer.wasm'].map(name => [name,resolve(web,name)]),
 ]);
 const outputs = new Map();
 const jobs = [];
@@ -36,7 +36,7 @@ const input = join(root,'input');
 const cases = (await readFile(join(input,'cases.tsv'),'utf8')).split(/\r?\n/).filter(Boolean);
 const seen = new Set();
 for (const line of cases) {
-  const [key,kind,name,side,...extra] = line.split('\t');
+  const [key,kind,name,side,codec,...extra] = line.split('\t');
   if (extra.length || seen.has(key) || !['png','jpeg','heic','webp','wav','audio','video','mov'].includes(kind)
       || (side !== '-' && kind !== 'video')) throw Error(`Invalid case: ${line}`);
   leaf(key); leaf(name); leaf(side);
@@ -52,10 +52,19 @@ for (const line of cases) {
       if (action === 'encode') files.set(src+'-audio',join(input,side));
       else outputs.set(dest+'-audio',join(folder,'audio'));
     }
-    jobs.push({action,key,kind,sender,src,dest,audio:side !== '-'});
+    jobs.push({action,codec,key,kind,sender,src,dest,audio:side !== '-'});
   }
 }
 if (!jobs.length) throw Error('Empty test matrix');
+if (action === 'encode' && process.env.WINK_CONVERSIONS === '1') {
+  for (const [profile, name] of [['jpeg','photo.jpg'], ['aac','tone.wav'],
+      ['h264','h264-sound.mov'], ['hevc','h264-sound.mov'],
+      ['h264-silent','silent.mov'], ['hevc-silent','silent.mov']]) {
+    const src = 'convert-'+profile;
+    files.set(src,join(input,name));
+    jobs.push({action:'convert',key:profile,sender:id,src});
+  }
+}
 for (const file of files.values()) await stat(file);
 for (const file of outputs.values()) await mkdir(dirname(file),{recursive:true});
 

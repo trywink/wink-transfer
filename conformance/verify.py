@@ -30,7 +30,7 @@ def verify(root, senders, receivers):
     check(cases and len(set(senders)) == len(senders) and len(set(receivers)) == len(receivers), root)
     check({d.name for d in (root / 'packets').iterdir() if d.is_dir()} == set(senders), root / 'packets')
     for line in cases:
-        key, kind, name, audio = line.split('\t')
+        key, kind, name, audio, *choice = line.split('\t')
         main = folder / name
         side = folder / audio if audio != '-' else None
         size = main.stat().st_size + (side.stat().st_size if side else 0)
@@ -42,6 +42,9 @@ def verify(root, senders, receivers):
             with packet.open('rb') as stream:
                 prefix = stream.read(6)
             check(prefix[:5] == b'WNKT' + bytes([2 if size > 64*2**20 else 1]), packet)
+            if choice:
+                codec, = choice
+                check(prefix[5] == {'uncompressed':0,'webp':1,'delta':2,'brotli':3}[codec], packet)
             if key in ('rgb', 'alpha', 'deep', 'photo-png', 'wav-10000000'):
                 check(prefix[5] == {'deep':2, 'photo-png':0, 'wav-10000000':3}.get(key, 1), packet)
             for receiver in receivers:

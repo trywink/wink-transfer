@@ -20,3 +20,6 @@ test "$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -
 check_codec wav a:0 aac
 check_codec mov v:0 h264
 check_codec mov a:0 aac
+check_codec hevc v:0 hevc
+check_codec hevc a:0 aac
+ffmpeg -v error -xerror -i "$work/hevc-result/main" -f null -

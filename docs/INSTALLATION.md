@@ -64,6 +64,8 @@ Install the JavaScript module, TypeScript declarations and WebAssembly together.
 npm install https://github.com/trywink/wink-transfer/releases/download/1.2.3/wink-transfer-web-1.2.3.tgz
 ```
 
+The package includes a separate, unmodified [Mediabunny module](../THIRD_PARTY_NOTICES.md#mediabunny) for optional audio and video conversion. Keep its license and source notice available to your users. WebCodecs supplies the encoders.
+
 Use HTTPS or localhost. Write the input file to the root of the origin private file system (OPFS) and close its writer before passing its name to a dedicated worker.
 
 ```js

@@ -1,5 +1,11 @@
 # Third-party notices
 
+## Mediabunny
+
+The web archive includes Mediabunny 1.66.8 as a separate, unmodified module under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). The [corresponding source archive](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz) contains the TypeScript source in `package/src`. The web package includes `internal/mediabunny.LICENSE` and `internal/mediabunny.SOURCE.md`.
+
+## Rust dependencies
+
 The following licenses cover dependencies in Cargo.lock. Each target uses a subset of these libraries.
 
 <!-- Cargo.lock SHA-256 ed1aade9059fcf828518a3da8c71bb8196dc924e9afd5d62a6b254fa18b0960c -->

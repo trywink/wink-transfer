@@ -29,7 +29,7 @@ def drive(root, action, client):
             WINK_SIMULATOR_UDID=os.environ['SIMULATOR'] if client == 'ios' else '')
     else:
         run('node', 'conformance/web/run.mjs', root, action, client,
-            WINK_WEB=str(root / 'package'), BROWSER=client.split('-')[1])
+            WINK_CONVERSIONS='1', WINK_WEB=str(root / 'package'), BROWSER=client.split('-')[1])
 
 
 if __name__ == '__main__':

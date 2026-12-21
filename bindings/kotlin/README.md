@@ -7,7 +7,7 @@ Use the same typed file API to compress and restore media on Android, macOS and 
 | [Android](#android) | AAR | API 24+ · arm64-v8a |
 | [Kotlin/JVM](#kotlinjvm) | JAR | macOS and Linux · ARM64 and x86_64 |
 
-Both packages include the native Rust core. [Optional lossy conversion](#optional-lossy-conversion-on-desktop) requires the desktop JAR and FFmpeg.
+Both packages include the native Rust core. Optional lossy conversions use [Android system codecs](#optional-lossy-conversion-on-android) or [FFmpeg on desktop](#optional-lossy-conversion-on-desktop).
 
 Choose a [release](https://github.com/trywink/wink-transfer/releases) and replace the example version `1.2.3` with its version. For automatic downloads, add the matching [Ivy repository](../../docs/INSTALLATION.md#kotlin) to `settings.gradle.kts`. Add one dependency to your app module’s `build.gradle.kts`.
 
@@ -76,9 +76,31 @@ To limit selection to formats understood by a receiver, pass `receiver = setOf(W
 
 An incompatible codec or receiver raises `WinkTransfer.CodecUnavailable`. A requested transform that fails the size rule raises `WinkTransfer.NoGain`. Other native errors raise `WinkTransfer.TransferFailed`. Check its typed `reason`, such as `WinkTransfer.Failure.OutputExists`. Compare the complete packet size with the source before deciding what to send.
 
+## Optional lossy conversion on Android
+
+The AAR uses Android’s built-in image and media APIs. Each profile is opt-in. Restoring a packet returns the converted file, so keep the original separately. Use an app-owned directory with space for the temporary conversion and the packet. Run conversions off the UI thread.
+
+```kotlin
+import dev.trywink.transfer.AndroidTransfer
+import dev.trywink.transfer.LossyProfile
+import dev.trywink.transfer.WinkTransfer.Media
+import java.io.File
+
+fun encodeMovie(source: File, output: File) =
+    AndroidTransfer.compress(Media.Mov(source), output, LossyProfile.HevcMp4)
+```
+
+Check `AndroidTransfer.capabilities()` for `jpeg`, `aac`, `h264` and `hevc`. The video check uses 640 × 360 at 30 fps and 900 kb/s. Conversion always checks the actual input independently. Actual support depends on the device, source decoder and dimensions. Unsupported codecs raise `WinkTransfer.CodecUnavailable`. Other conversion failures raise `AndroidTransfer.TranscodeFailed`.
+
+| Profile | Input | Result |
+| --- | --- | --- |
+| `Jpeg` | JPEG, WebP or HEIC decodable by the device | JPEG at quality 85. The bitmap must fit in memory. Alpha and metadata are discarded. |
+| `AacM4a` | Mono or stereo PCM16 WAV | AAC-LC at 128 kb/s in M4A |
+| `H264Mp4`, `HevcMp4` | Device-readable MOV with optional AAC audio | H.264 or HEVC at a target of 900 kb/s in MP4. Copies the first AAC track without re-encoding it. |
+
 ## Optional lossy conversion on desktop
 
-Only `DesktopTransfer` starts FFmpeg. Supply an absolute path to a trusted local executable. The JAR includes no FFmpeg binary. Use JDK 11 or later and run this blocking operation off the UI thread.
+Call `DesktopTransfer(ffmpeg).capabilities()` to check for JPEG, AAC, H.264 and HEVC encoders. Supply an absolute path to a trusted local executable. The JAR includes no FFmpeg binary. Use JDK 11 or later and run this blocking operation off the UI thread.
 
 ```kotlin
 import dev.trywink.transfer.DesktopTransfer
@@ -97,6 +119,7 @@ fun encodeMovie(ffmpeg: File, source: File, output: File) =
 | `Jpeg` | JPEG, HEIC or WebP | `Media.Jpeg`, first frame only, JPEG quality scale 4, no alpha |
 | `AacM4a` | WAV | `Media.Audio`, AAC at 128 kb/s in M4A |
 | `H264Mp4` | MOV | `Media.Video`, H.264 via libx264 at CRF 23, padded to even dimensions, first audio track if present as AAC at 128 kb/s in the MP4 |
+| `HevcMp4` | MOV | `Media.Video`, HEVC via libx265 at CRF 28, padded to even dimensions, first audio track if present as AAC at 128 kb/s in the MP4 |
 
 HEIC requires a matching `ffprobe` beside `ffmpeg` with stream group support (tested with FFmpeg 9.0.1). The adapter checks the full image dimensions before packaging. It rejects ambiguous layouts and incomplete tile grids with `DesktopTransfer.TranscodeFailed`.
 

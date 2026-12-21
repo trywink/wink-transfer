@@ -12,7 +12,22 @@ The default strategy compares payload sizes before adding headers. It keeps the 
 
 **Uncompressed** keeps the file bytes intact and adds a [WNKT header](../src/WIRE.md). The header identifies the packet version, media type, encoding and file lengths. A CRC32 checksum helps detect accidental corruption. Inputs up to 64 MiB use a 36-byte header. Larger inputs use a stream header and a header per block.
 
-[Measured savings](PERFORMANCE.md) use synthetic inputs of about 10 MB and include packet overhead. Lossless figures come from the shared core. Lossy figures use each platform’s encoder. Swift conversions require iOS or macOS. JVM conversions require desktop FFmpeg.
+[Measured savings](PERFORMANCE.md) use synthetic inputs of about 10 MB and include packet overhead. Lossless figures come from the shared core. Lossy figures apply only to the tested encoder and settings.
+
+## Optional conversion
+
+Each client can request JPEG from JPEG, HEIC or WebP, AAC in M4A from WAV, and H.264 or HEVC in MP4 from MOV. **Restore returns the converted file.** Keep the source if you need the original.
+
+| Platform | Check encoder support | Conversion |
+| --- | --- | --- |
+| iOS 16+ and macOS 13+ | `WinkTransfer.capabilities()` | ImageIO and AVFoundation |
+| Android ARM64 | `AndroidTransfer.capabilities()` | Bitmap and MediaCodec |
+| JVM on macOS and Linux | `DesktopTransfer(ffmpeg).capabilities()` | Installed FFmpeg encoders |
+| Browsers on macOS, Linux and Windows | `await transfer.capabilities()` | Canvas and WebCodecs |
+
+Check `jpeg`, `aac`, `h264` and `hevc` before offering a conversion. These flags describe encoder support. Source decoding, tracks, resolution and playback on the receiving device can still vary. The default lossless path works without those encoders.
+
+## Measured examples
 
 | Media | Input | Encoding → restored format | Lossy? | Measured savings |
 | --- | --- | --- | --- | ---: |

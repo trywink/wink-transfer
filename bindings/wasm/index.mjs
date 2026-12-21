@@ -1,4 +1,4 @@
-import { MediaKind, leaf, openFiles } from './internal/wink.mjs';
+import { MediaKind, capabilities, leaf, openFiles } from './internal/wink.mjs';
 export { Codec, WinkError, MediaKind } from './internal/wink.mjs';
 
 export const WinkErrorCode = Object.freeze({
@@ -32,11 +32,21 @@ export const Media = Object.freeze({
 export async function loadWinkTransfer(url) {
   const files = await openFiles(url);
   return Object.freeze({
+    capabilities,
     async compress(media, options) {
       return TransferPacket.open(await files.compress(media, options));
     },
     async compressAsJpeg(media, options) {
       return TransferPacket.open(await files.compressAsJpeg(media, options));
+    },
+    async compressAsAac(media) {
+      return TransferPacket.open(await files.transcode(media, 'aac'));
+    },
+    async compressAsH264(media) {
+      return TransferPacket.open(await files.transcode(media, 'h264'));
+    },
+    async compressAsHevc(media) {
+      return TransferPacket.open(await files.transcode(media, 'hevc'));
     },
     async restore(packet) {
       if (!(packet instanceof TransferPacket)) throw TypeError('Expected a TransferPacket');

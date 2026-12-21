@@ -19,6 +19,6 @@ esac
  "$HERE/wink_transfer_jni.c" "$CARGO_TARGET_DIR/release/libwink_transfer.a" "$LDFLAGS" \
  $SYSTEM_LIBS -o "$OUT/$LIB"
 strip "$STRIP" "$OUT/$LIB"
-"$KOTLINC" "$HERE/WinkTransfer.kt" "$HERE/NativeFiles.kt" "$HERE/DesktopTransfer.kt" "$HERE/FFmpeg.kt" -d "$OUT/wink-transfer.jar"
+"$KOTLINC" "$HERE/WinkTransfer.kt" "$HERE/NativeFiles.kt" "$HERE/LossyProfile.kt" "$HERE/DesktopTransfer.kt" "$HERE/FFmpeg.kt" -d "$OUT/wink-transfer.jar"
 "$KOTLINC" -cp "$OUT/wink-transfer.jar" "$HERE/Smoke.kt" -include-runtime -d "$OUT/smoke.jar"
 "$JAVA_HOME/bin/java" -Djava.library.path="$OUT" -cp "$OUT/wink-transfer.jar:$OUT/smoke.jar" SmokeKt

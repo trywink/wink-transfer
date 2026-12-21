@@ -61,7 +61,16 @@ export declare const Media: {
     (input: string, audio: string): Video;
   };
 };
+export interface ConversionCapabilities {
+  readonly jpeg: boolean;
+  readonly aac: boolean;
+  readonly h264: boolean;
+  readonly hevc: boolean;
+}
+
 export interface WinkTransfer {
+  /** Browser encoder support for representative profiles. Actual inputs are checked separately. */
+  capabilities(): Promise<ConversionCapabilities>;
   compress(media: Media, options?: Options): Promise<TransferPacket>;
   compress(media: Single<MediaKind.PNG>,
     options: Options<Codec.WEBP_LOSSLESS | Codec.DELTA_BROTLI6>): Promise<TransferPacket>;
@@ -70,6 +79,12 @@ export interface WinkTransfer {
   /** Lossy. Restoring this packet produces a JPEG derivative. */
   compressAsJpeg(media: Single<MediaKind.JPEG | MediaKind.HEIC | MediaKind.WEBP>,
     options: {readonly quality: number}): Promise<TransferPacket>;
+  /** Lossy. Restores an M4A file containing AAC audio. */
+  compressAsAac(media: Single<MediaKind.WAV>): Promise<TransferPacket>;
+  /** Lossy. Restores an MP4 file with H.264 video and optional AAC audio. */
+  compressAsH264(media: Single<MediaKind.MOV>): Promise<TransferPacket>;
+  /** Lossy. Restores an MP4 file with HEVC video and optional AAC audio. */
+  compressAsHevc(media: Single<MediaKind.MOV>): Promise<TransferPacket>;
   restore(packet: TransferPacket): Promise<Media>;
 }
 export declare function loadWinkTransfer(url: URL | string): Promise<WinkTransfer>;

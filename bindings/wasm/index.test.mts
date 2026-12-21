@@ -64,3 +64,15 @@ await api.compress(Media.jpeg('a.jpg'), {codec: 4});
 await api.compress(Media.wav('a.wav'), {receiver: 15});
 // @ts-expect-error DEFAULT is a strategy, not a receiver capability
 await api.compress(Media.wav('a.wav'), {receiver: [Codec.DEFAULT]});
+const supported = await api.capabilities();
+if (supported.aac) await api.compressAsAac(Media.wav('voice.wav'));
+if (supported.h264) await api.compressAsH264(Media.mov('clip.mov'));
+if (supported.hevc) await api.compressAsHevc(Media.mov('clip.mov'));
+// @ts-expect-error AAC input must be WAV
+await api.compressAsAac(Media.audio('voice.m4a'));
+// @ts-expect-error video conversion requires a MOV
+await api.compressAsH264(Media.wav('voice.wav'));
+// @ts-expect-error do not discard separate audio by accepting a prepared MP4
+await api.compressAsHevc(Media.video('clip.mp4', 'voice.m4a'));
+// @ts-expect-error codec support is read-only
+supported.jpeg = false;

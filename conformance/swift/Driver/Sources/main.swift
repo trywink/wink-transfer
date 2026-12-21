@@ -16,11 +16,20 @@ func leaf(_ value: String) throws -> String {
 struct Sample {
     let id: String
     let media: Media
+    let codec: Codec
 
     init(_ row: Substring, input: URL) throws {
         let fields = row.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-        guard fields.count == 4, fields[1] == "video" || fields[3] == "-" else {
+        guard (4...5).contains(fields.count), fields[1] == "video" || fields[3] == "-" else {
             throw Failure("Invalid case: \(row)")
+        }
+        switch fields.count == 5 ? fields[4] : "default" {
+        case "default": codec = .default
+        case "uncompressed": codec = .uncompressed
+        case "webp": codec = .webPLossless
+        case "delta": codec = .deltaBrotli6
+        case "brotli": codec = .brotli9
+        default: throw Failure("Unknown codec in \(row)")
         }
         id = try leaf(fields[0])
         let source = input.appendingPathComponent(try leaf(fields[2]))
@@ -75,7 +84,7 @@ func run() throws {
             let file = folder.appendingPathComponent(sample.id + ".wnkt")
             do {
                 if args[2] == "encode" {
-                    _ = try WinkTransfer.compress(sample.media, to: file, codec: .default)
+                    _ = try WinkTransfer.compress(sample.media, to: file, codec: sample.codec)
                 } else {
                     let packet = TransferPacket(file: file)
                     try sample.verify(WinkTransfer.restore(packet, to: restored.appendingPathComponent(sample.id)))

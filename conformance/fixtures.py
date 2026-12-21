@@ -41,6 +41,25 @@ def charts():
         add('photo-' + kind, kind, file)
 
 
+def codec_cases():
+    # Keep a valid XMP chunk so Brotli can reduce a WebP even on tiny charts.
+    xml = '<x:xmpmeta xmlns:x="adobe:ns:meta/">' + ' ' * 4096 + '</x:xmpmeta>'
+    path = folder / 'profile.xmp'
+    path.write_text(xml)
+    run('webpmux', '-set', 'xmp', path.name, 'photo.webp', '-o', 'profile.webp')
+    path.unlink()
+    files = {row[0]:row[1:] for row in cases}
+    files['webp-xmp'] = ('webp','profile.webp','-')
+    for codec, keys in [
+        ('webp', ['rgb','alpha']),
+        ('delta', ['deep']),
+        ('brotli', ['photo-jpeg','photo-heic','webp-xmp','mono','aac','h264-split','hevc-mov']),
+        ('uncompressed', ['rgb','photo-jpeg','photo-heic','photo-webp','mono','aac','h264','h264-split','hevc-mov']),
+    ]:
+        for key in keys:
+            cases.append((codec + '-' + key, *files[key], codec))
+
+
 def clips():
     ff('-f','lavfi','-i','sine=frequency=523:sample_rate=48000:duration=2','tone.wav')
     ff('-i','tone.wav','-c:a','aac','tone.m4a')
@@ -51,6 +70,8 @@ def clips():
         options = ['-tag:v','hvc1','-x265-params','pools=2:log-level=error'] if codec == 'hevc' else []
         ff('-f','lavfi','-i','testsrc2=size=480x270:rate=24:duration=2',
            '-c:v',encoder,'-threads','2','-pix_fmt','yuv420p',*options,video)
+        if codec == 'h264':
+            ff('-i', video, '-c', 'copy', 'silent.mov')
         add(codec,'video',video)
         add(codec+'-split','video',video,'tone.m4a')
         for ext, kind in [('mov','mov'),('mp4','video')]:
@@ -87,6 +108,7 @@ if __name__ == '__main__':
     charts()
     clips()
     stereo(10_000_000)
+    codec_cases()
     if args.stress:
         for size in [4*2**20-4,4*2**20,4*2**20+4,64*2**20-4,64*2**20,64*2**20+4,100_000_000,2**30]:
             stereo(size)

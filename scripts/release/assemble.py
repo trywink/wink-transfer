@@ -64,7 +64,8 @@ def assemble(dist, version):
         info = json.load(tgz.extractfile("package/package.json"))
         check(info["version"] == version and info["name"] == "@trywink/transfer", "Wrong web package")
         for name in ("index.mjs", "index.d.mts", "internal/wink.mjs", "wink_transfer.wasm",
-                     "example.html", "example.worker.mjs"):
+                     "internal/mediabunny.min.mjs", "internal/mediabunny.LICENSE",
+                     "internal/mediabunny.SOURCE.md", "example.html", "example.worker.mjs"):
             check(tgz.getmember("package/" + name).size > 0, f"Empty {name}")
         for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
             check(tgz.extractfile("package/" + name).read() == Path(name).read_bytes(), name)

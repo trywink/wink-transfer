@@ -100,13 +100,34 @@ Use the same file API for any size within your OPFS quota. Keep space for the so
 
 Large PNG and MP4 files travel unchanged. For MP4 with separate audio, codec selection applies to the audio track alone. Automatic selection can store individual blocks unchanged. Forced Brotli requires savings on every selected block, including the final partial block. The separate lossy JPEG operation still decodes a whole image before packaging.
 
-## Opt in to a lossy JPEG
+## Opt in to a lossy conversion
+
+Ordinary `compress` never requests a lossy conversion. Each method below creates a packet containing a derivative. Restoring it returns that derivative. Keep the original if you need the exact content, metadata or color profile. Output can be larger than input.
+
+| Method | Input | Restored file |
+| --- | --- | --- |
+| `compressAsJpeg` | Opaque JPEG, HEIC or WebP still | JPEG at the requested quality (0 to 1) |
+| `compressAsAac` | WAV | M4A with AAC audio targeting 128 kb/s |
+| `compressAsH264` | MOV | MP4 with H.264 video targeting 900 kb/s |
+| `compressAsHevc` | MOV | MP4 with HEVC video targeting 900 kb/s |
+
+Use `capabilities()` to check the browser's encoders. For a movie with audio, check both the video encoder and AAC. A silent movie only needs the video encoder. The converted MP4 includes its audio track, encoded as AAC.
 
 ```js
-const packet = await transfer.compressAsJpeg(Media.webp('photo.webp'), { quality: 0.8 });
-const jpeg = await transfer.restore(packet);
+const available = await transfer.capabilities();
+if (available.h264 && available.aac) {
+  const packet = await transfer.compressAsH264(Media.mov('recording.mov'));
+  const mp4 = await transfer.restore(packet);
+  self.postMessage({ video: mp4.input, packet: packet.name });
+}
 ```
 
-Only `compressAsJpeg` requests lossy encoding. Supply a quality from 0 to 1 and an opaque, still JPEG, HEIC or WebP image. The browser decodes the image in memory and chooses the JPEG encoder settings. The restored file is the JPEG derivative. Keep the original if you need its pixels, metadata, color profile or additional frames. The output may be larger. Unsupported decoders (especially HEIC), missing worker canvas support and transparency cause errors. Ordinary `compress` never requests this conversion.
+```js
+const jpegPacket = await transfer.compressAsJpeg(Media.webp('photo.webp'), { quality: 0.8 });
+const audioPacket = await transfer.compressAsAac(Media.wav('voice.wav'));
+const videoPacket = await transfer.compressAsHevc(Media.mov('silent.mov'));
+```
 
-For lossy audio or video, encode tracks externally and save the results in OPFS. Use `Media.audio('voice.m4a')` for AAC or `Media.video('clip.mp4', 'voice.m4a')` for separate video and audio tracks. Restore returns the prepared tracks. Your app handles muxing.
+The check uses representative profiles. Support also depends on the input decoder, image dimensions, audio format and device. Handle `WinkErrorCode.CODEC_UNAVAILABLE` at conversion time. For example, a browser may encode JPEG but lack an HEIC decoder. If a track cannot be converted, the operation fails instead of silently dropping it. Use a single video track and at most one audio track.
+
+Audio and video use native WebCodecs. The package includes a separate [Mediabunny module](https://github.com/Vanilagy/mediabunny) under MPL-2.0 for container handling. Keep its license and source notice when redistributing the app. The release includes both in `internal/`.

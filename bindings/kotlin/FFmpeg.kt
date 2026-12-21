@@ -12,6 +12,10 @@ import java.util.concurrent.TimeUnit
 internal fun transcode(ffmpeg: File, media: Media, output: File, profile: LossyProfile): TransferPacket =
     FFmpeg(ffmpeg).compress(media, output, profile)
 
+@JvmSynthetic
+internal fun ffmpegCapabilities(ffmpeg: File): ConversionCapabilities =
+    FFmpeg(ffmpeg).capabilities()
+
 private class FFmpeg(private val ffmpeg: File) {
     private fun runTool(args: List<String>, directory: File, operation: String, report: File? = null) {
         val process = try {
@@ -29,6 +33,24 @@ private class FFmpeg(private val ffmpeg: File) {
         } finally {
             if (process.isAlive) process.destroyForcibly().waitFor()
         }
+    }
+
+    fun capabilities(): ConversionCapabilities {
+        val none = ConversionCapabilities(false, false, false, false)
+        if (!ffmpeg.isAbsolute || !ffmpeg.isFile || !ffmpeg.canExecute()) return none
+        val directory = Files.createTempDirectory("wink-encoders-").toFile()
+        return try {
+            val report = File(directory, "encoders")
+            runTool(listOf(ffmpeg.path, "-nostdin", "-hide_banner", "-encoders"),
+                directory, "FFmpeg encoder detection", report)
+            val encoders = report.useLines { lines ->
+                lines.mapNotNull { it.trim().split(Regex("\\s+"), limit = 3).getOrNull(1) }.toSet()
+            }
+            ConversionCapabilities("mjpeg" in encoders, "aac" in encoders,
+                "libx264" in encoders, "libx265" in encoders)
+        } catch (_: IOException) {
+            none
+        } finally { directory.deleteRecursively() }
     }
 
     private fun dimensions(input: File, directory: File, format: String): Pair<Int, Int> {
@@ -61,7 +83,7 @@ private class FFmpeg(private val ffmpeg: File) {
             profile == LossyProfile.Jpeg && media is Media.Webp -> "webp_pipe"
             profile == LossyProfile.Jpeg && media is Media.Heic -> "mov"
             profile == LossyProfile.AacM4a && media is Media.Wav -> "wav"
-            profile == LossyProfile.H264Mp4 && media is Media.Mov -> "mov"
+            (profile == LossyProfile.H264Mp4 || profile == LossyProfile.HevcMp4) && media is Media.Mov -> "mov"
             else -> throw WinkTransfer.CodecUnavailable("$profile cannot encode this media type")
         }
         if (!ffmpeg.isAbsolute || !ffmpeg.isFile || !ffmpeg.canExecute())
@@ -73,15 +95,20 @@ private class FFmpeg(private val ffmpeg: File) {
             val encoded = when (profile) {
                 LossyProfile.Jpeg -> Media.Jpeg(File(directory, "image.jpg"))
                 LossyProfile.AacM4a -> Media.Audio(File(directory, "audio.m4a"))
-                LossyProfile.H264Mp4 -> Media.Video(File(directory, "video.mp4"))
+                LossyProfile.H264Mp4, LossyProfile.HevcMp4 -> Media.Video(File(directory, "video.mp4"))
             }
             val options = when (profile) {
                 // Mapping stream zero explicitly can select one tile of a HEIC grid.
                 LossyProfile.Jpeg -> listOf("-frames:v", "1", "-c:v", "mjpeg", "-q:v", "4", "-update", "1")
                 LossyProfile.AacM4a -> listOf("-map", "0:a:0", "-c:a", "aac", "-b:a", "128k")
-                LossyProfile.H264Mp4 -> listOf("-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264",
-                    "-crf", "23", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p",
-                    "-c:a", "aac", "-b:a", "128k")
+                LossyProfile.H264Mp4, LossyProfile.HevcMp4 -> {
+                    val video = if (profile == LossyProfile.HevcMp4)
+                        listOf("-c:v", "libx265", "-crf", "28", "-tag:v", "hvc1", "-x265-params", "pools=2")
+                    else listOf("-c:v", "libx264", "-crf", "23")
+                    listOf("-map", "0:v:0", "-map", "0:a:0?") + video +
+                        listOf("-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p",
+                            "-c:a", "aac", "-b:a", "128k")
+                }
             }
             val args = listOf(ffmpeg.path, "-nostdin", "-n", "-loglevel", "error", "-xerror",
                 "-protocol_whitelist", "file", "-f", demuxer, "-i", media.main.path,

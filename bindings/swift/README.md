@@ -83,6 +83,24 @@ guard case let .jpeg(photo) = converted else { throw CodecError.codecUnavailable
 |---|---|---|
 | `.jpeg`, `.heic`, `.webp` | `.jpeg(quality: 0.8)` | `.jpeg` with orientation, other metadata may be lost |
 | `.wav` | `.aac32` | `.audio` containing mono AAC in M4A, 24 kHz, target 32 kbit/s |
+| `.mov` | `.h264900` | `.video` containing H.264 in MP4, target 900 kbit/s, optional embedded mono AAC |
 | `.mov` | `.hevc900` | `.video` containing HEVC in MP4, target 900 kbit/s, optional embedded mono AAC |
+
+### Check native encoders
+
+Call `WinkTransfer.capabilities()` off the UI thread before offering a conversion. Its `ConversionCapabilities` result has four Boolean properties. `jpeg` checks the ImageIO destination list. `aac` checks mono encoding at 24 kHz and 32 kbit/s. `h264` and `hevc` each test a 640 × 360 encoder at 900 kbit/s.
+
+These checks describe this device at the time of the call. Decoding the input, accepting its dimensions and track layout, and playback on another device can still fail. Handle conversion errors and keep the original file available.
+
+For a MOV with audio, check both encoders. A silent movie only requires the video encoder. The converted MP4 keeps audio as mono AAC at 24 kHz with a 32 kbit/s target. Give the restored file an `.mp4` extension before playback with AVFoundation.
+
+```swift
+let encoders = WinkTransfer.capabilities()
+guard encoders.h264 && encoders.aac else { throw CodecError.codecUnavailable }
+let packet = try await WinkTransfer.compressLossy(.mov(source), to: packetURL, codec: .h264900)
+let media = try WinkTransfer.restore(packet, to: newDirectoryURL)
+guard case let .video(movie) = media else { throw CodecError.codecUnavailable }
+try FileManager.default.moveItem(at: movie, to: movie.appendingPathExtension("mp4"))
+```
 
 Use JPEG quality 0–1 with a single ImageIO frame up to 32 megapixels without an alpha channel. WAV requires one decodable audio track. For M4A playback duration, use the valid sample count from `AVAudioFile.length` because encoded AAC packets can include priming and padding. MOV requires one even-sized video track and at most one audio track. Device codec support varies. Catch `ImagePreparationError` or `PreparationError` for conversion failures.

@@ -11,8 +11,8 @@ const selectors = new Map([
 const errors = [null, 'invalid', 'limit', 'unsupported', 'buffer', 'internal', 'io',
   'exists', 'codecUnavailable', 'noGain'];
 export class WinkError extends Error {
-  constructor(code) {
-    super(`Wink error ${code}`);
+  constructor(code, options) {
+    super(`Wink error ${code}`, options);
     this.name = 'WinkError';
     this.code = code;
   }
@@ -391,18 +391,50 @@ export function leaf(name) {
 
 const kinds = new Map(Object.entries(MediaKind).map(([key, kind]) => [kind, Kind[key]]));
 
+const audioBitrate = 128000;
+const videoBitrate = 900000;
+
+async function jpegAvailable() {
+  try {
+    if (typeof createImageBitmap !== 'function') return false;
+    const canvas = new OffscreenCanvas(2, 2);
+    if (!canvas.getContext('2d')) return false;
+    const blob = await canvas.convertToBlob({type: 'image/jpeg'});
+    return blob.type === 'image/jpeg';
+  } catch { return false; }
+}
+
+async function supports(encoder, config) {
+  try { return (await encoder.isConfigSupported(config)).supported === true; }
+  catch { return false; }
+}
+
+// Representative configurations only. Check the actual source before converting.
+export async function capabilities() {
+  const video = {width: 640, height: 360, framerate: 30, bitrate: videoBitrate};
+  const [jpeg, aac, h264, hevc] = await Promise.all([
+    jpegAvailable(),
+    supports(globalThis.AudioEncoder, {
+      codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: audioBitrate,
+    }),
+    supports(globalThis.VideoEncoder, {...video, codec: 'avc1.42001f'}),
+    supports(globalThis.VideoEncoder, {...video, codec: 'hvc1.1.6.L93.B0'}),
+  ]);
+  return Object.freeze({jpeg, aac, h264, hevc});
+}
+
 async function prepareJpeg(file, kind, quality) {
   if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function')
-    throw Error('This browser lacks worker image decoding or OffscreenCanvas');
+    throw new WinkError('codecUnavailable');
   const source = file.slice(0, file.size, 'image/' + kind);
   const image = await createImageBitmap(source).catch(cause => {
-    throw Error(`Cannot decode ${kind}. Check the image and browser format support.`, {cause});
+    throw new WinkError('codecUnavailable', {cause});
   });
   try {
     const {width, height} = image;
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext('2d', {willReadFrequently: true});
-    if (!ctx || !canvas.convertToBlob) throw Error('Worker canvas encoding is unavailable');
+    if (!ctx || !canvas.convertToBlob) throw new WinkError('codecUnavailable');
     ctx.drawImage(image, 0, 0);
     for (let y = 0; y < height; y += 64) {
       const row = ctx.getImageData(0, y, width, Math.min(64, height - y)).data;
@@ -410,7 +442,7 @@ async function prepareJpeg(file, kind, quality) {
         if (row[i] !== 255) throw Error('JPEG conversion requires an opaque image');
     }
     const jpeg = await canvas.convertToBlob({type: 'image/jpeg', quality});
-    if (jpeg.type !== 'image/jpeg') throw Error('This browser cannot encode JPEG');
+    if (jpeg.type !== 'image/jpeg') throw new WinkError('codecUnavailable');
     return jpeg;
   } finally { image.close(); }
 }
@@ -458,6 +490,22 @@ export async function openFiles(url) {
         return await core.compress({kind: Kind.JPEG, input: temp});
       } finally { await root.removeEntry(temp); }
     },
+    async transcode(media, profile) {
+      const {kind, input, audio} = fileMedia(media);
+      const audioOnly = profile === 'aac';
+      if (kind !== (audioOnly ? MediaKind.WAV : MediaKind.MOV) || audio !== undefined)
+        throw TypeError(audioOnly ? 'Expected WAV input' : 'Expected MOV input');
+      const name = leaf(input);
+      if (!(await capabilities())[profile]) throw new WinkError('codecUnavailable');
+      const root = await navigator.storage.getDirectory();
+      const source = await (await root.getFileHandle(name)).getFile();
+      const temp = crypto.randomUUID() + (audioOnly ? '.m4a' : '.mp4');
+      const target = await root.getFileHandle(temp, {create: true});
+      try {
+        await transcodeFile(source, target, profile);
+        return await core.compress({kind: audioOnly ? Kind.AUDIO : Kind.VIDEO, input: temp});
+      } finally { await root.removeEntry(temp); }
+    },
     async restore(name, Media) {
       const {kind, main, audio} = await core.decompress(leaf(name));
       switch (kind) {
@@ -474,4 +522,49 @@ export async function openFiles(url) {
       }
     },
   });
+}
+
+// Load the container reader and writer only for explicit audio/video conversions.
+// Encoding uses the browser's WebCodecs implementation, never a bundled encoder.
+async function transcodeFile(source, target, profile) {
+  const {Input, BlobSource, WAVE, QTFF, MP4, Output, Mp4OutputFormat, StreamTarget, Conversion}
+    = await import('./mediabunny.min.mjs');
+  const audioOnly = profile === 'aac';
+  const input = new Input({source: new BlobSource(source), formats: audioOnly ? [WAVE] : [QTFF, MP4]});
+  let handle, output;
+  try {
+    const video = await input.getVideoTracks();
+    const audio = await input.getAudioTracks();
+    if (video.length !== (audioOnly ? 0 : 1) || audio.length > 1 || (audioOnly && !audio.length))
+      throw new WinkError('unsupported');
+    if (audio.length && !(await capabilities()).aac) throw new WinkError('codecUnavailable');
+    handle = await target.createSyncAccessHandle();
+    const stream = new WritableStream({
+      write({position, data}) { transferAt(handle, 'write', data, position); },
+    });
+    output = new Output({
+      format: new Mp4OutputFormat({fastStart: false}),
+      target: new StreamTarget(stream, {chunked: true}),
+    });
+    const conversion = await Conversion.init({
+      input, output, showWarnings: false,
+      video: {codec: profile === 'hevc' ? 'hevc' : 'avc', bitrate: videoBitrate, forceTranscode: true},
+      audio: {codec: 'aac', bitrate: audioBitrate, forceTranscode: true},
+    });
+    // Demuxers may offer a valid partial conversion. Never silently lose a track.
+    if (!conversion.isValid || conversion.discardedTracks.length)
+      throw new WinkError('codecUnavailable');
+    await conversion.execute();
+    handle.flush();
+    if (!handle.getSize()) throw new WinkError('invalid');
+  } catch (error) {
+    if (output && output.state !== 'finalized') await output.cancel().catch(() => {});
+    if (error instanceof WinkError) throw error;
+    if (error.name === 'NotSupportedError' || error.name === 'EncodingError')
+      throw new WinkError('codecUnavailable', {cause: error});
+    throw error;
+  } finally {
+    handle?.close();
+    input.dispose();
+  }
 }
