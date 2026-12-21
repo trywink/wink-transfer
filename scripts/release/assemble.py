@@ -14,6 +14,8 @@ import zipfile
 PLATFORMS = ("linux-arm64", "linux-x86_64", "macos-arm64", "macos-x86_64")
 XC = "CWinkTransfer.xcframework.zip"
 SWIFT = "WinkTransfer-SwiftPM.zip"
+LINUX = {"aarch64": "CWinkTransfer-linux-arm64.artifactbundle.zip",
+         "x86_64": "CWinkTransfer-linux-x86_64.artifactbundle.zip"}
 
 
 def check(ok, message):
@@ -32,6 +34,8 @@ def verify_zip(path, required):
             check(archive.getinfo(name).file_size > 0, f"Empty {name} in {path}")
         for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
             key = "META-INF/" + name if path.suffix in (".jar", ".aar") else name
+            if path.name in LINUX.values():
+                key = "CWinkTransfer.artifactbundle/" + name
             if path.name != XC:
                 check(archive.read(key) == Path(name).read_bytes(), f"Stale {key} in {path}")
 
@@ -43,11 +47,21 @@ def assemble(dist, version):
     web = f"wink-transfer-web-{version}.tgz"
     android = f"wink-transfer-android-{version}.aar"
     jars = {p: f"wink-transfer-{version}-{p}.jar" for p in PLATFORMS}
-    required = {XC, SWIFT, web, android, *jars.values()}
+    required = {XC, SWIFT, web, android, *jars.values(), *LINUX.values()}
     difference = required.symmetric_difference(p.name for p in dist.iterdir())
     check(not difference, f"Missing or unexpected release assets: {sorted(difference)}")
     verify_zip(dist / XC, [f"CWinkTransfer.xcframework/{p}/libwink_transfer.a"
                            for p in ("ios-arm64", "ios-arm64-simulator", "macos-arm64")])
+    prefix = "CWinkTransfer.artifactbundle/"
+    for machine, name in LINUX.items():
+        verify_zip(dist / name, [prefix + f for f in ("info.json", "libwink_transfer.a",
+                                                      "include/wink_transfer.h", "include/module.modulemap")])
+        with zipfile.ZipFile(dist / name) as package:
+            info = json.loads(package.read(prefix + "info.json"))["artifacts"]["CWinkTransfer"]
+            check(info["version"] == version and info["type"] == "staticLibrary", name)
+            check(info["variants"][0]["supportedTriples"] == [f"{machine}-unknown-linux-gnu"], name)
+            check(package.read(prefix + "include/wink_transfer.h") == Path("include/wink_transfer.h").read_bytes(),
+                  f"Stale header in {name}")
     sources = sorted(Path("bindings/swift/Sources").rglob("*.swift"))
     verify_zip(dist / SWIFT, ["Package.swift", XC, *(str(path) for path in sources)])
     with zipfile.ZipFile(dist / SWIFT) as package:
@@ -71,7 +85,8 @@ def assemble(dist, version):
             check(tgz.extractfile("package/" + name).read() == Path(name).read_bytes(), name)
     manifest = subprocess.check_output([sys.executable, "scripts/release/swift-manifest.py",
                                         version, str(dist / XC)], text=True)
-    check(digest(dist / XC) in manifest, "SwiftPM checksum mismatch")
+    for asset in (XC, *LINUX.values()):
+        check(digest(dist / asset) in manifest, f"SwiftPM checksum mismatch: {asset}")
     with Path("Package.swift").open("x") as output:
         output.write(manifest)
     for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):

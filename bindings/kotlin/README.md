@@ -9,13 +9,13 @@ Use the same typed file API to compress and restore media on Android, macOS and 
 
 Both packages include the native Rust core. Optional lossy conversions use [Android system codecs](#optional-lossy-conversion-on-android) or [FFmpeg on desktop](#optional-lossy-conversion-on-desktop).
 
-The examples use [release 0.1.0](https://github.com/trywink/wink-transfer/releases/tag/0.1.0). For automatic downloads, add the matching [Ivy repository](../../docs/INSTALLATION.md#kotlin) to `settings.gradle.kts`. Add one dependency to your app module’s `build.gradle.kts`.
+The examples use [release 0.1.1](https://github.com/trywink/wink-transfer/releases/tag/0.1.1). For automatic downloads, add the matching [Ivy repository](../../docs/INSTALLATION.md#kotlin) to `settings.gradle.kts`. Add one dependency to your app module’s `build.gradle.kts`.
 
 ## Android
 
 ```kotlin
 dependencies {
-    implementation("dev.trywink:wink-transfer-android:0.1.0@aar")
+    implementation("dev.trywink:wink-transfer-android:0.1.1@aar")
 }
 ```
 
@@ -27,7 +27,7 @@ Choose the classifier for your JVM architecture and OS. Available targets are `m
 
 ```kotlin
 dependencies {
-    implementation("dev.trywink:wink-transfer:0.1.0:macos-arm64@jar")
+    implementation("dev.trywink:wink-transfer:0.1.1:macos-arm64@jar")
 }
 ```
 
@@ -36,7 +36,7 @@ dependencies {
 With JDK 21 and Gradle 8.14.3, run the [PNG round-trip test](example/src/test/kotlin/PngRoundTripTest.kt) from the repository root. Gradle picks the release JAR for your JVM. The test checks the restored media type, dimensions and pixel color including alpha.
 
 ```sh
-gradle -p bindings/kotlin/example test -PwinkVersion=0.1.0
+gradle -p bindings/kotlin/example test -PwinkVersion=0.1.1
 ```
 
 ## Write and restore a packet

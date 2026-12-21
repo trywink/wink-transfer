@@ -2,7 +2,19 @@
 import PackageDescription
 
 #if os(Linux)
-let native = Target.systemLibrary(name: "CWinkTransfer")
+import Foundation
+#if arch(arm64)
+let arch = "arm64"
+#elseif arch(x86_64)
+let arch = "x86_64"
+#else
+#error("WinkTransfer supports Linux on ARM64 and x86_64")
+#endif
+let archive = "Artifacts/CWinkTransfer-linux-\(arch).artifactbundle.zip"
+let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+let native = FileManager.default.fileExists(atPath: directory.appendingPathComponent(archive).path)
+    ? Target.binaryTarget(name: "CWinkTransfer", path: archive)
+    : Target.systemLibrary(name: "CWinkTransfer")
 #else
 let native = Target.binaryTarget(name: "CWinkTransfer", path: "Artifacts/CWinkTransfer.xcframework")
 #endif

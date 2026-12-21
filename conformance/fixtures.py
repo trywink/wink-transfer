@@ -178,6 +178,11 @@ if __name__ == '__main__':
     png_edges()
     idot_charts()
     clips()
+    # Produced with WinkTransfer.transcode on macOS, with synthetic input.
+    for key, kind, file in [('av-aac16', 'audio', 'voice.m4a'),
+                            ('av-hevc900', 'video', 'movie.mp4')]:
+        (folder / file).write_bytes((Path(__file__).parent / 'recordings' / file).read_bytes())
+        add(key, kind, file)
     stereo(10_000_000)
     codec_cases()
     if args.stress:

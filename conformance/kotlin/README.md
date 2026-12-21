@@ -7,7 +7,7 @@ Run from the repository root with an absolute corpus path in `ROOT`. Use a fresh
 Use JDK 21, Kotlin 2.2.20 and the packaged JAR for your host. Set `KOTLINC` if `kotlinc` is outside your path.
 
 ```bash
-export WINK_JAR=/path/to/wink-transfer-0.1.0-macos-arm64.jar
+export WINK_JAR=/path/to/wink-transfer-0.1.1-macos-arm64.jar
 bash conformance/kotlin/run.sh "$ROOT" encode jvm
 bash conformance/kotlin/run.sh "$ROOT" decode jvm
 ```
@@ -18,7 +18,7 @@ Use an arm64-v8a test emulator or device with Android API 24 or later and ADB sh
 
 ```bash
 export ANDROID_SERIAL=emulator-5554
-export WINK_AAR=/path/to/wink-transfer-android-0.1.0.aar
+export WINK_AAR=/path/to/wink-transfer-android-0.1.1.aar
 bash conformance/kotlin/android.sh "$ROOT" encode android
 bash conformance/kotlin/android.sh "$ROOT" decode android
 ```

@@ -1,16 +1,16 @@
 # Swift Package Manager
 
-Use the prebuilt **WinkTransfer** library on ARM64 Macs running macOS 11+, iOS 13+ and the ARM64 iOS simulator. On Linux, use the [prebuilt JVM package](../kotlin/README.md#kotlinjvm). [Swift on Linux](LINUX.md) is source-only.
+Use the prebuilt **WinkTransfer** library on ARM64 Macs running macOS 11+, iOS 13+ and the ARM64 iOS simulator. For Linux ARM64 and x86_64, see [Swift on Linux](LINUX.md).
 
 ## macOS and iOS
 
-The examples use [release 0.1.0](https://github.com/trywink/wink-transfer/releases/tag/0.1.0).
+The examples use [release 0.1.1](https://github.com/trywink/wink-transfer/releases/tag/0.1.1).
 
 In Xcode, add `https://github.com/trywink/wink-transfer.git`, choose **Exact Version** and link **WinkTransfer** to your app. For Swift tools 5.9+, use these entries in `Package.swift`.
 
 ```swift
 // Package dependencies
-.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.0")
+.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.1")
 
 // App target dependencies
 .product(name: "WinkTransfer", package: "wink-transfer")
@@ -23,7 +23,7 @@ SwiftPM downloads the matching XCFramework and verifies its checksum.
 The [Swift Testing example](Tests/FileTests/PNGExample.swift) checks that the packet is smaller for [this PNG](Tests/FileTests/Stripes.png) and that every restored pixel matches. Use Xcode 16+ on Apple silicon. Download the standalone package with its bundled test into a fresh directory.
 
 ```sh
-curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.0/WinkTransfer-SwiftPM.zip
+curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.1/WinkTransfer-SwiftPM.zip
 unzip WinkTransfer-SwiftPM.zip -d WinkTransfer
 swift test --package-path WinkTransfer --filter pngRoundTrip
 ```
@@ -105,3 +105,15 @@ try FileManager.default.moveItem(at: movie, to: movie.appendingPathExtension("mp
 ```
 
 Use JPEG quality 0–1 with a single ImageIO frame up to 32 megapixels without an alpha channel. WAV requires one decodable audio track. For M4A playback duration, use the valid sample count from `AVAudioFile.length` because encoded AAC packets can include priming and padding. MOV requires one even-sized video track and at most one audio track. Device codec support varies. Catch `ImagePreparationError` or `PreparationError` for conversion failures.
+
+## Convert a recording before transfer
+
+On macOS 13+ and iOS 16+, use AVFoundation to write a new playable file. These conversions are lossy. Keep the original and choose a fresh destination.
+
+```swift
+let voice = try await WinkTransfer.transcode(.aac16(m4aURL), to: voiceURL)
+let movie = try await WinkTransfer.transcode(.hevc900AAC16(mp4URL), to: movieURL)
+let packet = try WinkTransfer.compress(movie, to: packetURL)
+```
+
+Use a single audio track for M4A, or one video track and at most one audio track for MP4. Silent video stays silent. The targets are mono AAC at 16 kbit/s and HEVC at 900 kbit/s. Encoding depends on device support. Restoring the packet returns the converted recording.

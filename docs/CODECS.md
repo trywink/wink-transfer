@@ -4,7 +4,7 @@ All platforms support [Default](#default-encoding) and [Uncompressed](#uncompres
 
 **✓** Included in the lossless core · **Native** Requires a system encoder · **FFmpeg** Requires an installed desktop encoder.
 
-The native columns cover Swift on macOS 13+ and iOS 16+ for conversions, Kotlin on Android, and Kotlin/JVM on macOS and Linux. Browser columns show [tested conversions](../conformance/README.md). **All** means every browser tested on that OS. **—** means none could perform that conversion. **Check** means the source image decoder needs a runtime check.
+Swift on Linux supports every lossless row. The native columns cover Swift on macOS 13+ and iOS 16+ for conversions, Kotlin on Android, and Kotlin/JVM on macOS and Linux. Browser columns show [tested conversions](../conformance/README.md). **All** means every browser tested on that OS. **—** means none could perform that conversion. **Check** means the source image decoder needs a runtime check.
 
 ## Images
 
@@ -29,9 +29,12 @@ Lossless PNG encoding restores the pixels and bit depth. Brotli restores the exa
 | MP4 | Uncompressed | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | MP4 + M4A | Brotli 9 on audio | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | MOV | Brotli 5 (default) or 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| MP4 | HEVC 900 kbit/s + optional AAC 16 kbit/s → MP4 | Yes | Native | Native | — | — | — | — | — |
 | MOV, silent | H.264 → MP4 | Yes | Native | Native | Native | FFmpeg | All | Chrome | All |
 | MOV with audio | H.264 → MP4 | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | Chrome, Edge |
 | MOV | HEVC → MP4 | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | — |
+
+[Convert a recording before transfer](../bindings/swift/README.md#convert-a-recording-before-transfer) with AVFoundation on iOS or macOS. Any client can compress and restore the resulting MP4 or M4A byte for byte. Playing it requires the corresponding decoder.
 
 For MOV with sound, check both video and audio support. Firefox on macOS and Windows encoded silent H.264 but lacked an AAC encoder. Android can copy an existing AAC track.
 
@@ -39,6 +42,7 @@ For MOV with sound, check both video and audio support. Firefox on macOS and Win
 
 | Input | Encoding | Lossy? | macOS | iOS | Android | JVM | Web · Mac | Web · Linux | Web · Windows |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| M4A | AAC 16 kbit/s → M4A | Yes | Native | Native | — | — | — | — | — |
 | M4A (AAC) | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | WAV PCM16 · mono or stereo | Delta PCM + Brotli 5 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | WAV | Brotli 5 or 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -46,11 +50,11 @@ For MOV with sound, check both video and audio support. Firefox on macOS and Win
 
 Tests used Chrome 159, Firefox 162 and Playwright WebKit 27.2 on macOS, Chrome 158 and Firefox 162 on Linux, and Chrome 159, Firefox 162 and Edge 159 on Windows. WebKit results do not verify Safari. Use `capabilities()` to show only conversions the device can encode.
 
-[Measure your own files](PERFORMANCE.md) · [Swift example](#swift--ios-and-macos) · [Kotlin example](#kotlin--android-macos-and-linux) · [Web example](#web--javascript-and-typescript)
+[Measure your own files](PERFORMANCE.md) · [Swift example](#swift--ios-macos-and-linux) · [Kotlin example](#kotlin--android-macos-and-linux) · [Web example](#web--javascript-and-typescript)
 
 ## Default Encoding
 
-**The default strategy prioritizes lossless compression.** It selects an encoding based on the input format and receiver capabilities. Lossy conversions always require an explicit choice.
+The [README examples](../README.md#swift) use **default compression**. It selects a lossless encoding for each file based on its format and the receiver’s capabilities. Lossy conversions always require an explicit choice.
 
 Omit `codec` or pass Swift `.default`, Kotlin `Codec.Default` or Web `Codec.DEFAULT`.
 
@@ -94,7 +98,7 @@ Every packet starts with a WNKT header, including packets created after an optio
 
 [Install prebuilt packages](INSTALLATION.md) · [GitHub Releases](https://github.com/trywink/wink-transfer/releases)
 
-### Swift · iOS and macOS
+### Swift · iOS, macOS and Linux
 
 [Check Swift encoders](../bindings/swift/README.md#opt-in-to-lossy-conversion)
 

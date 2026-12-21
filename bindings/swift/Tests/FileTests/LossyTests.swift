@@ -84,6 +84,53 @@ final class LossyTests: XCTestCase {
         try writer.write(from: pcm)
     }
 
+    func testVoiceRecording() async throws {
+        try await checkRecording(video: false)
+    }
+
+    func testScreenRecording() async throws {
+        try XCTSkipUnless(WinkTransfer.capabilities().hevc, "HEVC encoder unavailable")
+        try await checkRecording(video: true)
+    }
+
+    private func checkRecording(video: Bool) async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent(video ? "source.mov" : "source.wav")
+        if video { try await makeMovie(at: source) }
+        else { try makeTone(at: source, seconds: 2) }
+        let original = try Data(contentsOf: source)
+        let file = root.appendingPathComponent(video ? "movie.mp4" : "voice.m4a")
+        let converted = try await WinkTransfer.transcode(video ? .hevc900AAC16(source) : .aac16(source), to: file)
+        let packet = try WinkTransfer.compress(converted, to: root.appendingPathComponent("packet"))
+        let restored = try WinkTransfer.restore(packet, to: root.appendingPathComponent("restored"))
+        let result: URL
+        switch restored {
+        case let .video(url) where video: result = url
+        case let .audio(url) where !video: result = url
+        default: return XCTFail("Unexpected recording type")
+        }
+        XCTAssertEqual(try Data(contentsOf: result), try Data(contentsOf: file))
+        XCTAssertEqual(try Data(contentsOf: source), original)
+        let asset = AVURLAsset(url: file)
+        let playable = try await asset.load(.isPlayable)
+        XCTAssertTrue(playable)
+        let audio = try await asset.loadTracks(withMediaType: .audio)
+        let formats = try await XCTUnwrap(audio.first).load(.formatDescriptions)
+        let format = try XCTUnwrap(formats.first)
+        XCTAssertEqual(CMFormatDescriptionGetMediaSubType(format), kAudioFormatMPEG4AAC)
+        let stream = try XCTUnwrap(CMAudioFormatDescriptionGetStreamBasicDescription(format)).pointee
+        XCTAssertEqual(stream.mSampleRate, 16_000)
+        XCTAssertEqual(stream.mChannelsPerFrame, 1)
+        if video {
+            let tracks = try await asset.loadTracks(withMediaType: .video)
+            let formats = try await XCTUnwrap(tracks.first).load(.formatDescriptions)
+            XCTAssertEqual(CMFormatDescriptionGetMediaSubType(try XCTUnwrap(formats.first)), kCMVideoCodecType_HEVC)
+        }
+    }
+
     func testMOVToH264WithAAC() async throws {
         try XCTSkipUnless(WinkTransfer.capabilities().h264, "H.264 encoder unavailable")
         try await checkMovie(.h264900, expected: kCMVideoCodecType_H264)

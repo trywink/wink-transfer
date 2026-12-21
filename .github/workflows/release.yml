@@ -116,14 +116,20 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  swift-linux:
+    needs: version
+    uses: ./.github/workflows/swift-linux.yml
+    with:
+      version: ${{ needs.version.outputs.number }}
+
   conformance:
-    needs: build
+    needs: [build, swift-linux]
     uses: ./.github/workflows/conformance.yml
     with:
       release: true
 
   publish:
-    needs: [version, build, conformance]
+    needs: [version, build, swift-linux, conformance]
     runs-on: macos-15
     timeout-minutes: 15
     permissions:

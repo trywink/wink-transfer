@@ -13,6 +13,11 @@ export CARGO_PROFILE_RELEASE_STRIP=debuginfo
 export RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$PWD=/source"
 case "$platform" in
     swift) scripts/release/apple.sh "$out" ;;
+    swift-linux-arm64|swift-linux-x86_64)
+        export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target/swift-linux}"
+        cargo build --locked --release --features simd -j2
+        python3 scripts/release/linux-swift.py "$out" "$version" "${platform#swift-linux-}" \
+            "$CARGO_TARGET_DIR/release/libwink_transfer.a" ;;
     web) scripts/release/web.sh "$out" "$version" ;;
     android) scripts/release/android.sh "$out" "$version" ;;
     macos-arm64|macos-x86_64|linux-arm64|linux-x86_64)

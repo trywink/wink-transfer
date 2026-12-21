@@ -3,7 +3,7 @@
 
 import argparse
 import re
-import subprocess
+import hashlib
 from pathlib import Path
 
 
@@ -15,30 +15,45 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"v?[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", args.version):
         parser.error("VERSION must be a release tag, e.g. 1.0.0 or v1.0.0-rc.1")
-    asset = "CWinkTransfer.xcframework.zip"
-    if args.archive.name != asset or not args.archive.is_file():
-        parser.error(f"ZIP must point to an existing {asset}")
-    checksum = subprocess.check_output(
-        ["swift", "package", "compute-checksum", str(args.archive.resolve())], text=True
-    ).strip()
-    if not re.fullmatch("[0-9a-f]{64}", checksum):
-        parser.error("invalid SwiftPM checksum")
-    url = f"https://github.com/trywink/wink-transfer/releases/download/{args.version}/{asset}"
-    binary = f'url: "{url}",\n            checksum: "{checksum}"'
+    apple = "CWinkTransfer.xcframework.zip"
+    arm = "CWinkTransfer-linux-arm64.artifactbundle.zip"
+    x64 = "CWinkTransfer-linux-x86_64.artifactbundle.zip"
+    if not args.archive.is_file() or args.archive.name not in (apple, arm, x64):
+        parser.error("Expected a CWinkTransfer release archive")
+
+    def target(asset):
+        if args.local:
+            location = f'path: "{asset}"'
+        else:
+            path = args.archive.with_name(asset)
+            checksum = hashlib.sha256(path.read_bytes()).hexdigest()
+            url = f"https://github.com/trywink/wink-transfer/releases/download/{args.version}/{asset}"
+            location = f'url: "{url}",\n    checksum: "{checksum}"'
+        return f'let native = Target.binaryTarget(\n    name: "CWinkTransfer",\n    {location}\n)'
+
     if args.local:
-        binary = f'path: "{asset}"'
+        native = target(args.archive.name)
+    else:
+        native = f"""#if os(Linux) && arch(arm64)
+{target(arm)}
+#elseif os(Linux) && arch(x86_64)
+{target(x64)}
+#elseif os(Linux)
+#error("WinkTransfer supports Linux on ARM64 and x86_64")
+#else
+{target(apple)}
+#endif"""
     print(f'''// swift-tools-version: 5.9
 import PackageDescription
+
+{native}
 
 let package = Package(
     name: "WinkTransfer",
     platforms: [.iOS(.v13), .macOS(.v11)],
     products: [.library(name: "WinkTransfer", targets: ["WinkTransfer"])],
     targets: [
-        .binaryTarget(
-            name: "CWinkTransfer",
-            {binary}
-        ),
+        native,
         .target(
             name: "WinkTransferBridge",
             dependencies: ["CWinkTransfer"],

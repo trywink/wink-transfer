@@ -14,7 +14,7 @@ Pack on one platform. Restore on another.</p>
 
 ## Swift
 
-[Set up Swift Package Manager](docs/INSTALLATION.md#swift) for iOS or macOS on ARM64. [Run the example](bindings/swift/README.md#run-the-example) · [Swift Testing](bindings/swift/Tests/FileTests/PNGExample.swift)
+[Set up Swift Package Manager](docs/INSTALLATION.md#swift) for iOS and macOS on ARM64 or [Linux](bindings/swift/LINUX.md) on ARM64 and x86_64. [Run the example](bindings/swift/README.md#run-the-example) · [Swift Testing](bindings/swift/Tests/FileTests/PNGExample.swift)
 
 ```swift
 import WinkTransfer
@@ -49,7 +49,5 @@ const restored = await transfer.restore(packet)
 ```
 
 ## How does it work?
-
-The examples use [default compression](docs/CODECS.md#default-encoding). It selects a lossless encoding for each file.
 
 ![Swift, Kotlin and Web call Rust, which selects a lossless codec, wraps the result in a WNKT packet and restores it on any client.](docs/assets/architecture.svg)

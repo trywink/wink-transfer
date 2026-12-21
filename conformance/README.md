@@ -2,7 +2,7 @@
 
 To integrate Wink Transfer, [install the release packages](../docs/INSTALLATION.md). Only the test drivers need compiling when using release assets.
 
-Each sender runs 26 default cases and 22 explicit selections. The suite checks the stored encoding for every explicit selection, including exact iDOT PNG, Delta PCM, lossless WebP, delta with Brotli, Brotli on whole files or separate audio, and uncompressed packets. Each receiver restores every sender’s packets. The suite compares decoded samples, dimensions, bit depth and alpha for transformed PNGs, and SHA-256 for byte-preserving paths including separate audio. RGBA8 and RGBA16 charts check RGB values under fully transparent pixels. Adding either a Display P3 ICC profile or a text chunk to the same chart must preserve the entire PNG byte for byte. Two-band iDOT PNGs with sRGB or Display P3 must use codec 4 and restore byte for byte. The mono PCM16 tone exercises codec 5. The 10 MB silent stereo WAV must keep using Brotli. The cross-platform comparison tests lossless transfer. Browser jobs also report which optional conversions restored a file of the expected type. Unavailable encoders and unsupported source tracks are reported separately. These checks do not guarantee playback.
+Each sender runs 28 default cases and 22 explicit selections. The suite checks the stored encoding for every explicit selection, including exact iDOT PNG, Delta PCM, lossless WebP, delta with Brotli, Brotli on whole files or separate audio, and uncompressed packets. Each receiver restores every sender’s packets. The suite compares decoded samples, dimensions, bit depth and alpha for transformed PNGs, and SHA-256 for byte-preserving paths including separate audio. RGBA8 and RGBA16 charts check RGB values under fully transparent pixels. Adding either a Display P3 ICC profile or a text chunk to the same chart must preserve the entire PNG byte for byte. Two-band iDOT PNGs with sRGB or Display P3 must use codec 4 and restore byte for byte. The mono PCM16 tone exercises codec 5. The 10 MB silent stereo WAV must keep using Brotli. Two synthetic files in [recordings](recordings) come from Swift’s AVFoundation conversions. A tone uses `aac16` (M4A), and a test pattern with sound uses `hevc900AAC16` (MP4). FFmpeg decodes both before the matrix runs. Every client must compress and restore the converted files byte for byte, even on systems without a HEVC encoder. Browser jobs also report which optional conversions restored a file of the expected type. Unavailable encoders and unsupported source tracks are reported separately. These checks do not guarantee playback.
 
 | Environment | Coverage |
 | --- | --- |
@@ -16,7 +16,7 @@ Each sender runs 26 default cases and 22 explicit selections. The suite checks t
 
 ## Reproduce on Apple silicon
 
-Start from the repository root with Xcode, Python 3.12, FFmpeg with libx264 and libx265, and WebP tools installed. The example uses [release 0.1.0](https://github.com/trywink/wink-transfer/releases/tag/0.1.0).
+Start from the repository root with Xcode, Python 3.12, FFmpeg with libx264 and libx265, and WebP tools installed. The example uses [release 0.1.1](https://github.com/trywink/wink-transfer/releases/tag/0.1.1).
 
 ```sh
 export ROOT="$(mktemp -d)"
@@ -25,7 +25,7 @@ source "$ROOT/env/bin/activate"
 pip install pypng==0.20220715.0
 python conformance/fixtures.py "$ROOT"
 export WINK_SWIFT_PACKAGE="$ROOT/swift"
-curl -fL https://github.com/trywink/wink-transfer/releases/download/0.1.0/WinkTransfer-SwiftPM.zip -o "$ROOT/swift.zip"
+curl -fL https://github.com/trywink/wink-transfer/releases/download/0.1.1/WinkTransfer-SwiftPM.zip -o "$ROOT/swift.zip"
 unzip -q "$ROOT/swift.zip" -d "$WINK_SWIFT_PACKAGE"
 bash conformance/swift/run.sh "$ROOT" encode swift
 bash conformance/swift/run.sh "$ROOT" decode swift

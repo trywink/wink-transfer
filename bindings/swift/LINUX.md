@@ -1,14 +1,43 @@
 # Swift on Linux
 
-**Source only.** The Linux package links the Rust library through its C interface. The release XCFramework and the optional ImageIO and AVFoundation conversions are specific to Apple platforms. Tested with Swift 6.4 on Linux ARM64.
+Use Swift 6.2 or newer on a native x86_64 or ARM64 Linux host with glibc. SwiftPM downloads the matching static library and checks its SHA-256 digest. The app needs neither Rust nor a separate Wink shared library at runtime.
 
-From the repository root, build the shared library and run the file and bridge tests.
+## Add the package
 
-```sh
-CARGO_TARGET_DIR="$PWD/target-linux" cargo build --locked --release
-lib="$PWD/target-linux/release"
-export LD_LIBRARY_PATH="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-swift test --package-path bindings/swift -Xlinker "-L$lib"
+Add these entries to the app’s `Package.swift`.
+
+```swift
+// Package dependencies
+.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.1")
+
+// Target dependencies
+.product(name: "WinkTransfer", package: "wink-transfer")
 ```
 
-For a local checkout next to your app, use `.package(name: "WinkTransfer", path: "../wink-transfer/bindings/swift")` and `.product(name: "WinkTransfer", package: "WinkTransfer")`. Pass the library search path when building your app and make `libwink_transfer.so` available at runtime.
+Build with `swift build`. The [file API](README.md) supports compression, sizing and restoration. For example, restore a received packet into a new directory.
+
+```swift
+import Foundation
+import WinkTransfer
+
+func receive(_ packet: URL, into directory: URL) throws -> Media {
+    try WinkTransfer.restore(TransferPacket(file: packet), to: directory)
+}
+```
+
+Linux can restore the M4A and MP4 files sent by Apple clients. The optional AVFoundation and ImageIO conversions require Apple platforms.
+
+## Test a local build
+
+From the repository root, put the matching release archive in `bindings/swift/Artifacts/` and run `swift test --package-path bindings/swift`. Choose `CWinkTransfer-linux-arm64.artifactbundle.zip` or `CWinkTransfer-linux-x86_64.artifactbundle.zip`. Verify the archive against the release’s `SHA256SUMS` before using it locally.
+
+To build that archive from source instead, use Rust, Python 3 and GNU binutils.
+
+```sh
+arch=$(uname -m)
+if [ "$arch" = aarch64 ]; then arch=arm64; fi
+scripts/release/build.sh "swift-linux-$arch" 0.0.0 "$PWD/bindings/swift/Artifacts"
+swift test --package-path bindings/swift
+```
+
+Without a local archive, the source package uses the system library `libwink_transfer`. The release tag always uses prebuilt libraries.

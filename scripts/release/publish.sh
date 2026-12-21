@@ -17,7 +17,7 @@ grep -Fq "$source_commit"$'\t'"refs/tags/build/$version" <<< "$refs"
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 git add -- Package.swift
-git commit --only -m "Pin Wink Transfer $version to its XCFramework" -- Package.swift
+git commit --only -m "Pin Wink Transfer $version to its Apple and Linux binaries" -- Package.swift
 [[ "$(git diff --name-only "$source_commit" HEAD)" == Package.swift ]]
 notes="Prebuilt Swift, Kotlin and Web packages. [Installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$version/docs/INSTALLATION.md). Source: $source_commit."
 # Upload to an unpublished draft first. Never move a tag or update an existing release.
