@@ -71,6 +71,6 @@ Swift and Kotlin call native Rust through a C interface. Kotlin reaches it throu
 
 For example, to send an eligible 16-bit RGBA PNG from iOS to Android, Rust uses `png` to read the pixels, computes per-channel differences between adjacent pixels and passes those differences to `brotli`. Your app sends the [WNKT packet](docs/CODECS.md#the-wnkt-header). On Android, Rust verifies the checksum and reverses the transform to restore the PNG.
 
-Above 64 MiB, native Rust or the browser worker splits the input into 4 MiB blocks. Rust processes each block. [Lossy conversion](docs/CODECS.md#optional-conversion) is optional and happens on the sender before packing.
+Above 64 MiB, native Rust or the browser worker splits the input into 4 MiB blocks. Rust processes each block. [Lossy conversion](docs/CODECS.md) is optional and happens on the sender before packing.
 
 ![Platform call paths from Swift, Kotlin and Web through Rust, its codec libraries and the receiving app.](docs/assets/architecture.svg)

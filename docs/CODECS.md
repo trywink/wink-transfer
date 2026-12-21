@@ -1,10 +1,10 @@
 # Choosing an encoding
 
-All platforms support [Default](#default-encoding) and [Uncompressed](#uncompressed-encoding) for every file below. All can restore each other’s packets. The tables show what the **sender** can encode.
+All platforms support [Default](#default-encoding) and [Uncompressed](#uncompressed-encoding) for every file below. All can restore each other’s packets. The tables show what the **sender** can encode. For lossy rows, `restore` returns the converted file.
 
-**✓** Included in the lossless core · **Native** Uses system encoders · **FFmpeg** Requires an installed encoder.
+**✓** Included in the lossless core · **Native** Requires a system encoder · **FFmpeg** Requires an installed desktop encoder.
 
-The native columns cover Swift on macOS and iOS, Kotlin on Android, and Kotlin/JVM on macOS and Linux. Browser columns show [tested conversions](../conformance/README.md). **All** means every browser tested on that OS. **—** means none could perform that conversion. **Check** means the source image decoder needs a runtime check.
+The native columns cover Swift on macOS 13+ and iOS 16+ for conversions, Kotlin on Android, and Kotlin/JVM on macOS and Linux. Browser columns show [tested conversions](../conformance/README.md). **All** means every browser tested on that OS. **—** means none could perform that conversion. **Check** means the source image decoder needs a runtime check.
 
 ## Images
 
@@ -32,7 +32,7 @@ Lossless PNG encoding restores the pixels and bit depth. Brotli restores the exa
 | MOV with audio | H.264 → MP4 | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | Chrome, Edge |
 | MOV | HEVC → MP4 | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | — |
 
-A separate M4A track can shrink while the MP4 stays intact. Android requires an existing AAC track or silent video.
+For MOV with sound, check both video and audio support. Firefox on macOS and Windows encoded silent H.264 but lacked an AAC encoder. Android can copy an existing AAC track.
 
 ## Audio
 
@@ -42,7 +42,7 @@ A separate M4A track can shrink while the MP4 stays intact. Android requires an 
 | WAV | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | WAV | AAC → M4A | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | Chrome, Edge |
 
-Tests used Chrome 159, Firefox 162 and Playwright WebKit 27.2 on macOS, Chrome 158 and Firefox 162 on Linux, and Chrome 159, Firefox 162 and Edge 159 on Windows. WebKit results do not verify Safari. [Check available encoders](#optional-conversion) on the actual device.
+Tests used Chrome 159, Firefox 162 and Playwright WebKit 27.2 on macOS, Chrome 158 and Firefox 162 on Linux, and Chrome 159, Firefox 162 and Edge 159 on Windows. WebKit results do not verify Safari. Use `capabilities()` to show only conversions the device can encode.
 
 [Compare default packet sizes and timings](PERFORMANCE.md) · [Swift example](#swift--ios-and-macos) · [Kotlin example](#kotlin--android-macos-and-linux) · [Web example](#web--javascript-and-typescript)
 
@@ -71,20 +71,9 @@ Every packet starts with a WNKT header, including packets created after an optio
 
 [Packet layout and field definitions](../src/WIRE.md)
 
-## Optional conversion
-
-Each client can request JPEG from JPEG, HEIC or WebP, AAC in M4A from WAV, and H.264 or HEVC in MP4 from MOV. **Restore returns the converted file.** Keep the source if you need the original.
-
-| Platform | Check encoder support | Conversion |
-| --- | --- | --- |
-| iOS 16+ and macOS 13+ | `WinkTransfer.capabilities()` | ImageIO and AVFoundation |
-| Android ARM64 | `AndroidTransfer.capabilities()` | Bitmap and MediaCodec |
-| JVM on macOS and Linux | `DesktopTransfer(ffmpeg).capabilities()` | Installed FFmpeg encoders |
-| Browsers on macOS, Linux and Windows | `await transfer.capabilities()` | Canvas and WebCodecs |
-
-Check `jpeg`, `aac`, `h264` and `hevc` before offering a conversion. These flags describe encoder support. Source decoding, tracks, resolution and playback on the receiving device can still vary. The default lossless path works without those encoders.
-
 ## Swift · iOS and macOS
+
+[Check Swift encoders](../bindings/swift/README.md#opt-in-to-lossy-conversion)
 
 ```swift
 import WinkTransfer
@@ -94,6 +83,8 @@ let image = try WinkTransfer.restore(packet, to: newDirectoryURL)
 ```
 
 ## Kotlin · Android, macOS and Linux
+
+[Check Android encoders](../bindings/kotlin/README.md#optional-lossy-conversion-on-android) · [Check JVM encoders](../bindings/kotlin/README.md#optional-lossy-conversion-on-desktop)
 
 ```kotlin
 import dev.trywink.transfer.WinkTransfer
@@ -105,6 +96,8 @@ val image = WinkTransfer.restore(packet, newDirectory)
 ```
 
 ## Web · JavaScript and TypeScript
+
+[Check browser encoders](../bindings/wasm/README.md#opt-in-to-a-lossy-conversion)
 
 Use the [web package](INSTALLATION.md#web) in a Vite worker.
 
