@@ -1,7 +1,7 @@
 name: Media conformance
 on:
   push:
-    branches: [prep/integration-guide]
+    branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call:
