@@ -6,12 +6,12 @@ Every input exceeds **10 MB**. The [default strategy](CODECS.md#default-encoding
 
 | Format | Input (MB) | Packet (MB) | Saved | Compress (ms) | Restore (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| PNG · RGB8 | 14.301 | 10.849 | 24.14% | 72.6 | 376.0 |
-| PNG · RGBA8 | 11.475 | 8.985 | 21.70% | 65.7 | 485.8 |
-| PNG · RGBA16 | 10.938 | 9.788 | 10.52% | 392.0 | 615.0 |
-| JPEG | 13.994 | 13.994 | No savings | 96.3 | 3.7 |
-| HEIC | 13.165 | 13.165 | No savings | 88.3 | 3.3 |
-| WebP | 13.325 | 13.325 | No savings | 89.5 | 3.4 |
+| PNG · RGB8 | 14.301 | 10.849 | 24.14% | 74.0 | 81.1 |
+| PNG · RGBA8 | 11.475 | 8.985 | 21.70% | 72.9 | 72.2 |
+| PNG · RGBA16 | 10.938 | 9.788 | 10.52% | 389.9 | 66.6 |
+| JPEG | 13.994 | 13.994 | No savings | 35.3 | 4.0 |
+| HEIC | 13.165 | 13.165 | No savings | 33.1 | 3.4 |
+| WebP | 13.325 | 13.325 | No savings | 33.7 | 3.8 |
 
 The RGB8 and RGBA8 charts used lossless WebP. The RGBA16 chart used pixel differences and Brotli. A separate 4096 × 2304 RGB8 chart (13.992 MB) had no savings because it exceeded the 16 MiB decoded pixel limit.
 
@@ -19,9 +19,9 @@ The RGB8 and RGBA8 charts used lossless WebP. The RGBA16 chart used pixel differ
 
 | Format | Input (MB) | Packet (MB) | Saved | Compress (ms) | Restore (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| MOV · H.264 + AAC | 22.896 | 22.863 | 0.14% | 203.3 | 10.7 |
-| MP4 · H.264 | 22.310 | 22.310 | No savings | 5.2 | 5.7 |
-| MP4 + separate M4A | 22.872 | 22.866 | 0.03% | 16.0 | 8.7 |
+| MOV · H.264 + AAC | 22.896 | 22.864 | 0.14% | 62.8 | 9.8 |
+| MP4 · H.264 | 22.310 | 22.310 | No savings | 5.2 | 5.2 |
+| MP4 + separate M4A | 22.872 | 22.866 | 0.03% | 16.4 | 7.6 |
 
 MP4 video stays intact. With a separate M4A track, only the audio is eligible for compression. Both sizes count both files.
 
@@ -29,8 +29,8 @@ MP4 video stays intact. With a separate M4A track, only the audio is eligible fo
 
 | Format | Input (MB) | Packet (MB) | Saved | Compress (ms) | Restore (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| M4A · AAC music | 15.545 | 9.652 | 37.91% | 1,507.5 | 60.4 |
-| WAV · PCM speech | 17.280 | 14.701 | 14.93% | 2,012.7 | 119.8 |
+| M4A · AAC music | 15.545 | 9.652 | 37.91% | 1,565.8 | 60.9 |
+| WAV · PCM speech | 17.280 | 14.796 | 14.38% | 238.5 | 122.9 |
 
 ## How we measured
 

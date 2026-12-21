@@ -52,19 +52,6 @@ const packet = await transfer.compress(Media.png('capture.png'))
 const restored = await transfer.restore(packet)
 ```
 
-## Performance
-
-Default lossless compression on an Apple M3 Max. Packet sizes include headers.
-
-| Sample | Input | Packet | Saved |
-| --- | ---: | ---: | ---: |
-| PNG image | 14.30 MB | 10.85 MB | **24.14%** |
-| M4A music | 15.55 MB | 9.65 MB | **37.91%** |
-| WAV speech | 17.28 MB | 14.70 MB | **14.93%** |
-| MOV video | 22.90 MB | 22.86 MB | **0.14%** |
-
-[All benchmarks and methodology](docs/PERFORMANCE.md) · [Choosing an encoding](docs/CODECS.md) · [Compatibility tests](conformance/README.md)
-
 ## How does it work?
 
 Swift and Kotlin call native Rust through a C interface. Kotlin reaches it through JNI. [Swift on Linux](bindings/swift/LINUX.md) uses a source build without Apple’s media frameworks. In a browser, a JavaScript worker calls the same Rust core compiled to WebAssembly.
