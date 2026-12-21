@@ -178,6 +178,7 @@ pub fn decompress(codec: u8, data: &[u8], expected: usize) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     {
         let mut e = png::Encoder::new(&mut out, w, h);
+        e.set_compression(png::Compression::Fast);
         e.set_depth(depth);
         e.set_color(if c == 3 {
             png::ColorType::Rgb

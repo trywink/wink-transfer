@@ -100,7 +100,10 @@ impl std::ops::BitOr for CodecSupport {
 
 /// Each v1 input has at most one transform, determined by kind and PNG depth.
 /// Filter before reading tracks or decoding pixels.
-pub(crate) struct Selection(CodecSupport);
+pub(crate) struct Selection {
+    allowed: CodecSupport,
+    fast_brotli: bool,
+}
 
 impl Selection {
     pub fn new(
@@ -129,11 +132,16 @@ impl Selection {
         if allowed == S::NONE {
             return Err(CodecError::CodecUnavailable);
         }
-        Ok(Self(allowed))
+        Ok(Self {
+            allowed,
+            // JPEG, HEIC, WebP, WAV and MOV share the standard Brotli decoder.
+            // Keep level 9 for AAC (including side tracks) and explicit requests.
+            fast_brotli: codec == Codec::Auto && matches!(kind, 4..=8),
+        })
     }
 
     pub fn original_only(&self) -> bool {
-        self.0 == CodecSupport::ORIGINAL
+        self.allowed == CodecSupport::ORIGINAL
     }
 
     /// None keeps the original bytes. A transform must shorten its component.
@@ -141,16 +149,52 @@ impl Selection {
         if self.original_only() {
             return Ok(None);
         }
-        let candidate = if self.0.contains(CodecSupport::BROTLI9) {
-            Some((3, media::compress(input)?))
+        let candidate = if self.allowed.contains(CodecSupport::BROTLI9) {
+            let bytes = if self.fast_brotli {
+                media::compress_level(input, 5)?
+            } else {
+                media::compress(input)?
+            };
+            Some((3, bytes))
         } else {
-            image::compress(input, self.0)?
+            image::compress(input, self.allowed)?
         };
         match candidate {
             Some((wire, bytes)) if bytes.len() < input.len() => Ok(Some((wire, bytes))),
-            _ if self.0.contains(CodecSupport::ORIGINAL) => Ok(None),
+            _ if self.allowed.contains(CodecSupport::ORIGINAL) => Ok(None),
             Some(_) => Err(CodecError::NoGain),
             None => Err(CodecError::CodecUnavailable),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_brotli_effort_depends_on_media_and_explicit_requests_stay_at_nine() {
+        let input: Vec<u8> = (0..32768)
+            .map(|i| ((i * 13 + i / 37) % 251) as u8)
+            .collect();
+        let five = media::compress_level(&input, 5).unwrap();
+        let nine = media::compress_level(&input, 9).unwrap();
+        assert_ne!(five, nine);
+        for kind in 2..=8 {
+            for supported in [CodecSupport::ALL, CodecSupport::BROTLI9] {
+                for codec in [Codec::Auto, Codec::Brotli9] {
+                    let selection = Selection::new(kind, kind == 3, codec, supported).unwrap();
+                    let (wire, bytes) = selection.encode(&input).unwrap().unwrap();
+                    assert_eq!(wire, 3);
+                    let expected = if codec == Codec::Auto && kind >= 4 {
+                        &five
+                    } else {
+                        &nine
+                    };
+                    assert_eq!(&bytes, expected);
+                    assert_eq!(media::decompress(&bytes, input.len()).unwrap(), input);
+                }
+            }
         }
     }
 }

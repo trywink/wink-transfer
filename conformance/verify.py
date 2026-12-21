@@ -5,6 +5,15 @@ from pathlib import Path
 import png
 
 
+# Default selection must actually exercise both pixel codecs. An ancillary
+# chunk must instead force byte-preserving transport even on compressible data.
+EXPECTED_CODEC = {
+    'rgb': 1, 'alpha': 1, 'deep': 2, 'photo-png': 0, 'wav-10000000': 3,
+    'hidden-8': 1, 'hidden-16': 2,
+    'icc-8': 0, 'icc-16': 0, 'text-8': 0, 'text-16': 0,
+}
+
+
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').digest()
@@ -45,8 +54,8 @@ def verify(root, senders, receivers):
             if choice:
                 codec, = choice
                 check(prefix[5] == {'uncompressed':0,'webp':1,'delta':2,'brotli':3}[codec], packet)
-            if key in ('rgb', 'alpha', 'deep', 'photo-png', 'wav-10000000'):
-                check(prefix[5] == {'deep':2, 'photo-png':0, 'wav-10000000':3}.get(key, 1), packet)
+            if key in EXPECTED_CODEC:
+                check(prefix[5] == EXPECTED_CODEC[key], packet)
             for receiver in receivers:
                 out = root / 'restored' / receiver / sender / key
                 check({p.name for p in out.iterdir()} == ({'main','audio'} if side else {'main'}), out)

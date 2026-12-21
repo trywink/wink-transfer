@@ -12,9 +12,9 @@ The native columns cover Swift on macOS 13+ and iOS 16+ for conversions, Kotlin 
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | PNG RGB8 / RGBA8 | Lossless WebP | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | PNG RGBA16 | Delta + Brotli 6 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| JPEG | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| HEIC | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| WebP | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| JPEG | Brotli 5 (default) or 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| HEIC | Brotli 5 (default) or 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| WebP | Brotli 5 (default) or 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | JPEG | JPEG | Yes | Native | Native | Native | FFmpeg | All | All | All |
 | HEIC | JPEG | Yes | Native | Native | Native | FFmpeg | Check | Check | Check |
 | WebP | JPEG | Yes | Native | Native | Native | FFmpeg | Check | Check | Check |
@@ -27,7 +27,7 @@ Lossless PNG encoding restores the pixels and bit depth. Brotli restores the exa
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | MP4 | Uncompressed | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | MP4 + M4A | Brotli 9 on audio | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| MOV | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| MOV | Brotli 5 (default) or 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | MOV, silent | H.264 → MP4 | Yes | Native | Native | Native | FFmpeg | All | Chrome | All |
 | MOV with audio | H.264 → MP4 | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | Chrome, Edge |
 | MOV | HEVC → MP4 | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | — |
@@ -39,7 +39,7 @@ For MOV with sound, check both video and audio support. Firefox on macOS and Win
 | Input | Encoding | Lossy? | macOS | iOS | Android | JVM | Web · Mac | Web · Linux | Web · Windows |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | M4A (AAC) | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| WAV | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| WAV | Brotli 5 (default) or 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | WAV | AAC → M4A | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | Chrome, Edge |
 
 Tests used Chrome 159, Firefox 162 and Playwright WebKit 27.2 on macOS, Chrome 158 and Firefox 162 on Linux, and Chrome 159, Firefox 162 and Edge 159 on Windows. WebKit results do not verify Safari. Use `capabilities()` to show only conversions the device can encode.
@@ -56,13 +56,16 @@ Omit `codec` or pass Swift `.default`, Kotlin `Codec.Default` or Web `Codec.DEFA
 | --- | --- | --- |
 | Image | PNG · RGB8 or RGBA8 | Lossless WebP |
 | Image | PNG · RGBA16 | Pixel differences, then Brotli 6 |
-| Image | JPEG, HEIC or WebP | Brotli 9 on the entire file |
-| Audio | WAV or M4A | Brotli 9 on the entire file |
-| Video | MOV | Brotli 9 on the entire file |
+| Image | JPEG, HEIC or WebP | Brotli 5 on the entire file |
+| Audio | WAV | Brotli 5 on the entire file |
+| Audio | M4A | Brotli 9 on the entire file |
+| Video | MOV | Brotli 5 on the entire file |
 | Video | MP4 | Keep the MP4 intact |
 | Video | MP4 + separate M4A | Keep the MP4 intact and apply Brotli 9 to the M4A only |
 
-PNG transforms preserve pixel values and bit depth. The restored PNG can have different file bytes. Images with embedded color profiles or more than 16 MiB of decoded pixels skip the PNG transforms.
+PNG transforms preserve every channel at its original bit depth, including RGB values under fully transparent pixels. Restoring a PNG uses fast lossless encoding, so its file size can change. PNGs with color profiles, other ancillary chunks or more than 16 MiB of decoded pixels keep their original bytes.
+
+Brotli levels 5 and 9 use the same decoder. Selecting Brotli 9 explicitly uses level 9 even where the default uses level 5.
 
 The default strategy compares payload sizes before adding headers. It keeps the input unchanged when a transform is ineligible or saves no space. For streamed files it makes this decision per block. If you restrict receiver capabilities, allow uncompressed packets for this fallback.
 

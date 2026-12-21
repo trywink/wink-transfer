@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse
 import subprocess
 import wave
+import zlib
 import png
 
 
@@ -39,6 +40,45 @@ def charts():
     run('cwebp', '-quiet', 'rgb.png', '-o', 'photo.webp')
     for kind, file in [('png','profile.png'), ('jpeg','photo.jpg'), ('heic','photo.heic'), ('webp','photo.webp')]:
         add('photo-' + kind, kind, file)
+
+
+def png_edges():
+    # Keep the samples identical across each trio. The plain image must pass
+    # through the pixel codec, the other two must retain their exact PNG bytes.
+    profile = Path('/System/Library/ColorSync/Profiles/Display P3.icc').read_bytes()
+    if profile[36:40] != b'acsp' or profile[16:20] != b'RGB ':
+        raise ValueError('Expected an RGB ICC profile')
+    extras = [('icc', b'iCCP', b'Display P3\0\0' + zlib.compress(profile)),
+              ('text', b'tEXt', b'Description\0Transparent pixel preservation')]
+    for depth in (8, 16):
+        limit = (1 << depth) - 1
+        def rows():
+            for y in range(128):
+                row = []
+                for x in range(256):
+                    # Vary RGB under zero alpha, including independent low bits
+                    # at 16 bits so an 8-bit round trip cannot pass.
+                    if depth == 16 and y == 0 and x < 2:
+                        row.extend((0x0001, 0x0102, 0xfffe, 0) if x == 0 else
+                                   (0xfffe, 0x0001, 0x0102, 1))
+                        continue
+                    row.extend(((x * 251 + 1) & limit, (y * 509 + 2) & limit,
+                                ((x + y) * 127 + 3) & limit, 0 if x < 128 else 1 if x < 192 else limit))
+                yield row
+
+        key = f'hidden-{depth}'
+        path = folder / (key + '.png')
+        with path.open('wb') as out:
+            png.Writer(256, 128, greyscale=False, alpha=True, bitdepth=depth).write(out, rows())
+        add(key, 'png', path.name)
+        with path.open('rb') as stream:
+            chunks = list(png.Reader(file=stream).chunks())
+        for label, tag, data in extras:
+            key = f'{label}-{depth}'
+            path = folder / (key + '.png')
+            with path.open('wb') as out:
+                png.write_chunks(out, [chunks[0], (tag, data), *chunks[1:]])
+            add(key, 'png', path.name)
 
 
 def codec_cases():
@@ -106,6 +146,7 @@ if __name__ == '__main__':
         parser.error('use an empty input directory')
     cases = []
     charts()
+    png_edges()
     clips()
     stereo(10_000_000)
     codec_cases()
