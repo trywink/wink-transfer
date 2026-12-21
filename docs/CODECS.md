@@ -46,11 +46,11 @@ For MOV with sound, check both video and audio support. Firefox on macOS and Win
 
 Tests used Chrome 159, Firefox 162 and Playwright WebKit 27.2 on macOS, Chrome 158 and Firefox 162 on Linux, and Chrome 159, Firefox 162 and Edge 159 on Windows. WebKit results do not verify Safari. Use `capabilities()` to show only conversions the device can encode.
 
-[Compare default packet sizes and timings](PERFORMANCE.md) · [Swift example](#swift--ios-and-macos) · [Kotlin example](#kotlin--android-macos-and-linux) · [Web example](#web--javascript-and-typescript)
+[Measure your own files](PERFORMANCE.md) · [Swift example](#swift--ios-and-macos) · [Kotlin example](#kotlin--android-macos-and-linux) · [Web example](#web--javascript-and-typescript)
 
 ## Default Encoding
 
-**The default strategy prioritizes lossless compression.** It selects an encoding based on the input format and receiver capabilities. Lossy conversions always require an explicit choice. The [performance benchmarks](PERFORMANCE.md) measure only this default strategy.
+**The default strategy prioritizes lossless compression.** It selects an encoding based on the input format and receiver capabilities. Lossy conversions always require an explicit choice.
 
 Omit `codec` or pass Swift `.default`, Kotlin `Codec.Default` or Web `Codec.DEFAULT`.
 
