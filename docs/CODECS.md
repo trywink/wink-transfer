@@ -1,5 +1,51 @@
 # Choosing an encoding
 
+All platforms support [Default](#default-encoding) and [Uncompressed](#uncompressed-encoding) for every file below. All can restore each other’s packets. The tables show what the **sender** can encode.
+
+**✓** Included in the lossless core · **Native** Uses system encoders · **FFmpeg** Requires an installed encoder.
+
+The native columns cover Swift on macOS and iOS, Kotlin on Android, and Kotlin/JVM on macOS and Linux. Browser columns show [tested conversions](../conformance/README.md). **All** means every browser tested on that OS. **—** means none could perform that conversion. **Check** means the source image decoder needs a runtime check.
+
+## Images
+
+| Input | Encoding | Lossy? | macOS | iOS | Android | JVM | Web · Mac | Web · Linux | Web · Windows |
+| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| PNG RGB8 / RGBA8 | Lossless WebP | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| PNG RGBA16 | Delta + Brotli 6 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| JPEG | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| HEIC | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| WebP | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| JPEG | JPEG | Yes | Native | Native | Native | FFmpeg | All | All | All |
+| HEIC | JPEG | Yes | Native | Native | Native | FFmpeg | Check | Check | Check |
+| WebP | JPEG | Yes | Native | Native | Native | FFmpeg | Check | Check | Check |
+
+Lossless PNG encoding restores the pixels and bit depth. Brotli restores the exact file bytes. JPEG conversion requires a decoder for the source image.
+
+## Video
+
+| Input | Encoding | Lossy? | macOS | iOS | Android | JVM | Web · Mac | Web · Linux | Web · Windows |
+| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| MP4 | Uncompressed | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| MP4 + M4A | Brotli 9 on audio | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| MOV | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| MOV, silent | H.264 → MP4 | Yes | Native | Native | Native | FFmpeg | All | Chrome | All |
+| MOV with audio | H.264 → MP4 | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | Chrome, Edge |
+| MOV | HEVC → MP4 | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | — |
+
+A separate M4A track can shrink while the MP4 stays intact. Android requires an existing AAC track or silent video.
+
+## Audio
+
+| Input | Encoding | Lossy? | macOS | iOS | Android | JVM | Web · Mac | Web · Linux | Web · Windows |
+| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| M4A (AAC) | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| WAV | Brotli 9 | No | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| WAV | AAC → M4A | Yes | Native | Native | Native | FFmpeg | Chrome, WebKit | — | Chrome, Edge |
+
+Tests used Chrome 159, Firefox 162 and Playwright WebKit 27.2 on macOS, Chrome 158 and Firefox 162 on Linux, and Chrome 159, Firefox 162 and Edge 159 on Windows. WebKit results do not verify Safari. [Check available encoders](#optional-conversion) on the actual device.
+
+[Compare default packet sizes and timings](PERFORMANCE.md) · [Swift example](#swift--ios-and-macos) · [Kotlin example](#kotlin--android-macos-and-linux) · [Web example](#web--javascript-and-typescript)
+
 ## Default Encoding
 
 The default strategy selects a lossless encoding based on the input format and receiver capabilities. Omit `codec` or pass Swift `.default`, Kotlin `Codec.Default` or Web `Codec.DEFAULT`.
@@ -37,25 +83,6 @@ Each client can request JPEG from JPEG, HEIC or WebP, AAC in M4A from WAV, and H
 | Browsers on macOS, Linux and Windows | `await transfer.capabilities()` | Canvas and WebCodecs |
 
 Check `jpeg`, `aac`, `h264` and `hevc` before offering a conversion. These flags describe encoder support. Source decoding, tracks, resolution and playback on the receiving device can still vary. The default lossless path works without those encoders.
-
-## Measured examples
-
-[Default encoding measurements](PERFORMANCE.md) include packet overhead for synthetic inputs above 10 MB. Optional conversions were measured separately on samples around 10 MB. Their results depend on the encoder and settings.
-
-| Media | Input | Encoding → restored format | Lossy? | Measured savings |
-| --- | --- | --- | --- | ---: |
-| Image | PNG, RGB8 or RGBA8 | Lossless WebP → PNG | No | 24.14% on RGB8 |
-| Image | PNG, RGBA16 | Delta + Brotli 6 → PNG | No | 10.52% |
-| Image | JPEG | JPEG → JPEG | Yes | Swift 24.81% · JVM 56.29% · Web 66.80% |
-| Image | HEIC | JPEG → JPEG | Yes | Swift 17.09% · JVM 57.10% · Chrome could not decode |
-| Image | WebP | JPEG → JPEG | Yes | Swift 24.47% · JVM 56.75% · Web 66.50% |
-| Audio | AAC in M4A | Brotli 9 → M4A | No | 37.91% on synthesized music |
-| Audio | WAV speech | Brotli 9 → WAV | No | 14.93% |
-| Audio | WAV speech | AAC → M4A | Yes | Swift 95.72% at 32 kb/s · JVM 82.60% at 128 kb/s |
-| Video | MP4 + separate M4A | Brotli 9 on audio → MP4 + M4A | No | 0.03% |
-| Video | MOV | Brotli 9 → MOV | No | 0.14% |
-| Video | MOV | HEVC → MP4 | Yes | Swift 76.83% |
-| Video | MOV | H.264 → MP4 | Yes | JVM 60.45% |
 
 ## Swift · iOS and macOS
 
