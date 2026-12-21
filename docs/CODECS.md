@@ -50,9 +50,15 @@ Tests used Chrome 159, Firefox 162 and Playwright WebKit 27.2 on macOS, Chrome 1
 
 The default strategy selects a lossless encoding based on the input format and receiver capabilities. Omit `codec` or pass Swift `.default`, Kotlin `Codec.Default` or Web `Codec.DEFAULT`.
 
-- **Images** — Eligible RGB8 and RGBA8 PNGs use lossless WebP. Eligible RGBA16 PNGs use pixel differences followed by Brotli 6. JPEG, HEIC and WebP files use Brotli 9.
-- **Audio** — WAV and M4A use Brotli 9.
-- **Video** — MOV uses Brotli 9. MP4 stays intact, with Brotli 9 applied only to a separate M4A track.
+| Media | Input | Default encoding |
+| --- | --- | --- |
+| Image | PNG · RGB8 or RGBA8 | Lossless WebP |
+| Image | PNG · RGBA16 | Pixel differences, then Brotli 6 |
+| Image | JPEG, HEIC or WebP | Brotli 9 on the entire file |
+| Audio | WAV or M4A | Brotli 9 on the entire file |
+| Video | MOV | Brotli 9 on the entire file |
+| Video | MP4 | Keep the MP4 intact |
+| Video | MP4 + separate M4A | Keep the MP4 intact and apply Brotli 9 to the M4A only |
 
 PNG transforms preserve pixel values and bit depth. The restored PNG can have different file bytes. Images with embedded color profiles or more than 16 MiB of decoded pixels skip the PNG transforms.
 
