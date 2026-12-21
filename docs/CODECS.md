@@ -48,7 +48,9 @@ Tests used Chrome 159, Firefox 162 and Playwright WebKit 27.2 on macOS, Chrome 1
 
 ## Default Encoding
 
-The default strategy selects a lossless encoding based on the input format and receiver capabilities. Omit `codec` or pass Swift `.default`, Kotlin `Codec.Default` or Web `Codec.DEFAULT`.
+**The default strategy prioritizes lossless compression.** It selects an encoding based on the input format and receiver capabilities. Lossy conversions always require an explicit choice. The [performance benchmarks](PERFORMANCE.md) measure only this default strategy.
+
+Omit `codec` or pass Swift `.default`, Kotlin `Codec.Default` or Web `Codec.DEFAULT`.
 
 | Media | Input | Default encoding |
 | --- | --- | --- |
