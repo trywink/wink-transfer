@@ -62,7 +62,8 @@ def assemble(dist, version):
             check(info["variants"][0]["supportedTriples"] == [f"{machine}-unknown-linux-gnu"], name)
             check(package.read(prefix + "include/wink_transfer.h") == Path("include/wink_transfer.h").read_bytes(),
                   f"Stale header in {name}")
-    sources = sorted(Path("bindings/swift/Sources").rglob("*.swift"))
+    sources = sorted(path for pattern in ("*.swift", "*.xcprivacy")
+                     for path in Path("bindings/swift/Sources").rglob(pattern))
     verify_zip(dist / SWIFT, ["Package.swift", XC, *(str(path) for path in sources)])
     with zipfile.ZipFile(dist / SWIFT) as package:
         for source in sources:

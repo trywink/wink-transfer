@@ -18,6 +18,8 @@ In Xcode, add `https://github.com/trywink/wink-transfer.git`, choose **Exact Ver
 
 SwiftPM downloads the matching XCFramework and verifies its checksum.
 
+The package includes a [privacy manifest](Sources/WinkTransfer/PrivacyInfo.xcprivacy), and Xcode adds it to your app. It declares that Wink Transfer reads the type and size of the files you give it, and that it collects no data. The package of 0.1.3 and earlier does not have it. A static library cannot carry a manifest, so if you link `libwink_transfer.a` without this package, add the same entries to your app’s own.
+
 ## Run the example
 
 The [Swift Testing example](Tests/FileTests/PNGExample.swift) checks that the packet is smaller for [this PNG](Tests/FileTests/Stripes.png) and that every restored pixel matches. Use Xcode 16+ on Apple silicon. Download the standalone package with its bundled test into a fresh directory.

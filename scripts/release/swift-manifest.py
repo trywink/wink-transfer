@@ -48,6 +48,13 @@ import PackageDescription
 
 {native}
 
+// Apple reads the privacy manifest from the app's resources. Linux has no use for it.
+#if os(Linux)
+let resources: [Resource] = [], excluded = ["PrivacyInfo.xcprivacy"]
+#else
+let resources: [Resource] = [.process("PrivacyInfo.xcprivacy")], excluded: [String] = []
+#endif
+
 let package = Package(
     name: "WinkTransfer",
     platforms: [.iOS(.v13), .macOS(.v11)],
@@ -62,7 +69,9 @@ let package = Package(
         .target(
             name: "WinkTransfer",
             dependencies: ["WinkTransferBridge"],
-            path: "bindings/swift/Sources/WinkTransfer"
+            path: "bindings/swift/Sources/WinkTransfer",
+            exclude: excluded,
+            resources: resources
         ),
         .testTarget(
             name: "WinkTransferTests",
