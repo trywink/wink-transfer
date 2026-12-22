@@ -12,7 +12,7 @@ Each sender runs 28 default cases and 22 explicit selections. The suite checks t
 | Linux | Chrome and Firefox |
 | Android | Manual ARM64 emulator or device check with the release AAR |
 
-[GitHub Actions](../.github/workflows/conformance.yml) exchanges packets across the first four rows before publication, using the candidate archives from the release build. WebKit coverage does not verify Safari. The matrix describes configured tests. Check the run for a given commit to see what passed.
+[GitHub Actions](../.github/workflows/conformance.yml) exchanges packets across the first four rows before publication, using the candidate archives from the release build. Each client has eight minutes (twelve for Firefox decoding on Windows): one that hangs fails with its name, and every run keeps the `logs-*` files of its clients. WebKit coverage does not verify Safari. The matrix describes configured tests. Check the run for a given commit to see what passed.
 
 ## Reproduce on Apple silicon
 

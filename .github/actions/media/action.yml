@@ -52,7 +52,14 @@ runs:
           SIMULATOR=$(xcrun simctl create MediaTest com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro)
           export SIMULATOR
           trap 'xcrun simctl shutdown "$SIMULATOR" || true; xcrun simctl delete "$SIMULATOR"' EXIT
-          xcrun simctl bootstatus "$SIMULATOR" -b
+          "$py" conformance/limit.py 420 "start the simulator" conformance-logs/simulator.log xcrun simctl bootstatus "$SIMULATOR" -b
         fi
-        node conformance/web/node_modules/playwright-core/cli.js install "${browsers[@]}"
-        "$py" conformance/matrix.py corpus "$GROUP" "$PHASE"
+        "$py" conformance/limit.py 420 "install the browsers" conformance-logs/browsers.log node conformance/web/node_modules/playwright-core/cli.js install "${browsers[@]}"
+        "$py" conformance/matrix.py corpus "$GROUP" "$PHASE" --logs conformance-logs
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: logs-${{ inputs.group }}-${{ inputs.phase }}-${{ github.run_attempt }}
+        path: conformance-logs/
+        if-no-files-found: ignore
+        retention-days: 14

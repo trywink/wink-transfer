@@ -2,10 +2,10 @@
 import argparse
 import os
 from pathlib import Path
-import subprocess
 import zipfile
 import tarfile
 
+from limit import Failed, report, run
 from verify import verify
 
 groups = {
@@ -15,20 +15,25 @@ groups = {
 }
 
 
-def run(*args, **env):
-    subprocess.run(args, check=True, env={**os.environ, **env})
+# Its build included. A whole group normally takes less than this.
+CLIENT_SECONDS = 480
+# Firefox on Windows has taken up to 358 s to decode.
+SLOW_SECONDS = {('decode', 'windows-firefox'): 720}
 
 
-def drive(root, action, client):
+def drive(root, action, client, logs):
+    def step(*args, **env):
+        run(f'{action} {client}', args, SLOW_SECONDS.get((action, client), CLIENT_SECONDS), logs / f'{action}-{client}.log', **env)
+
     if client == 'jvm':
         jar, = root.glob('wink-transfer-*-macos-arm64.jar')
-        run('bash', 'conformance/kotlin/run.sh', root, action, client, WINK_JAR=str(jar))
+        step('bash', 'conformance/kotlin/run.sh', root, action, client, WINK_JAR=str(jar))
     elif client in ('swift', 'ios'):
-        run('bash', 'conformance/swift/run.sh', root, action, client,
+        step('bash', 'conformance/swift/run.sh', root, action, client,
             WINK_SWIFT_PACKAGE=str(root / 'swift'),
             WINK_SIMULATOR_UDID=os.environ['SIMULATOR'] if client == 'ios' else '')
     else:
-        run('node', 'conformance/web/run.mjs', root, action, client,
+        step('node', 'conformance/web/run.mjs', root, action, client,
             WINK_CONVERSIONS='1', WINK_WEB=str(root / 'package'), BROWSER=client.split('-')[1])
 
 
@@ -37,6 +42,7 @@ if __name__ == '__main__':
     parser.add_argument('root', type=Path)
     parser.add_argument('group', choices=groups)
     parser.add_argument('action', choices=['encode', 'decode'])
+    parser.add_argument('--logs', type=Path, default=Path('conformance-logs'))
     args = parser.parse_args()
     root = args.root.resolve()
     web, = root.glob('wink-transfer-web-*.tgz')
@@ -46,6 +52,9 @@ if __name__ == '__main__':
         with zipfile.ZipFile(root / 'WinkTransfer-SwiftPM.zip') as archive:
             archive.extractall(root / 'swift')
     for client in groups[args.group]:
-        drive(root, args.action, client)
+        try:
+            drive(root, args.action, client, args.logs)
+        except Failed as error:
+            report(error)
     if args.action == 'decode':
         verify(root, [key for group in groups.values() for key in group], groups[args.group])

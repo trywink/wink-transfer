@@ -13,4 +13,5 @@
 /target-web/
 
 /conformance/web/node_modules/
+/conformance-logs/
 __pycache__/
