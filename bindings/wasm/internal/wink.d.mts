@@ -14,7 +14,7 @@ export type Media<T> = {
   /** Omit to allow every WNKT1 codec. An empty list permits none. */
   receiver?: readonly ReceiverCodec[];
 } & (
-  | { kind: 0; audio?: never; codec?: CommonCodec }
+  | { kind: 0; audio?: never; codec?: CommonCodec | 'brotli9' }
   | { kind: 1; audio?: never; codec?: CommonCodec | 'webpLossless' | 'deltaBrotli6' | 'pngExact' }
   | { kind: 7; audio?: never; codec?: CommonCodec | 'brotli9' | 'deltaPcm' }
   | { kind: 2 | 4 | 5 | 6 | 8; audio?: never; codec?: CommonCodec | 'brotli9' }

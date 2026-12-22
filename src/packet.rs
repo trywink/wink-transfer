@@ -30,7 +30,7 @@ fn validate(kind: u32, codec: u8, m: usize, a: usize, om: usize, oa: usize) -> R
         5 => kind == 7 && m < om,
         1 | 2 | 4 => kind == 1 && m < om && a == 0 && oa == 0,
         3 => {
-            (matches!(kind, 2 | 4..=8) && m < om && a == 0 && oa == 0)
+            (matches!(kind, 0 | 2 | 4..=8) && m < om && a == 0 && oa == 0)
                 || (kind == 3 && m == om && a > 0 && a < oa)
         }
         _ => false,

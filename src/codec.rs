@@ -129,9 +129,9 @@ impl Selection {
             | match kind {
                 1 => S::WEBP_LOSSLESS | S::DELTA_BROTLI6 | S::PNG_EXACT,
                 7 => S::BROTLI9 | S::DELTA_PCM,
-                2 | 4..=6 | 8 => S::BROTLI9,
+                0 | 2 | 4..=6 | 8 => S::BROTLI9,
                 3 if has_audio => S::BROTLI9,
-                0 | 3 => S::NONE,
+                3 => S::NONE,
                 _ => return Err(Error::Unsupported.into()),
             };
         let request = match codec {
@@ -150,9 +150,9 @@ impl Selection {
         Ok(Self {
             allowed,
             auto: codec == Codec::Auto,
-            // JPEG, HEIC, WebP, WAV and MOV share the standard Brotli decoder.
+            // Raw, JPEG, HEIC, WebP, WAV and MOV share the standard Brotli decoder.
             // Keep level 9 for AAC (including side tracks) and explicit requests.
-            fast_brotli: codec == Codec::Auto && matches!(kind, 4..=8),
+            fast_brotli: codec == Codec::Auto && matches!(kind, 0 | 4..=8),
         })
     }
 
@@ -216,13 +216,13 @@ mod tests {
         let five = media::compress_level(&input, 5).unwrap();
         let nine = media::compress_level(&input, 9).unwrap();
         assert_ne!(five, nine);
-        for kind in 2..=8 {
+        for kind in std::iter::once(0).chain(2..=8) {
             for supported in [CodecSupport::ALL, CodecSupport::BROTLI9] {
                 for codec in [Codec::Auto, Codec::Brotli9] {
                     let selection = Selection::new(kind, kind == 3, codec, supported).unwrap();
                     let (wire, bytes) = selection.encode(&input).unwrap().unwrap();
                     assert_eq!(wire, 3);
-                    let expected = if codec == Codec::Auto && kind >= 4 {
+                    let expected = if codec == Codec::Auto && (kind == 0 || kind >= 4) {
                         &five
                     } else {
                         &nine

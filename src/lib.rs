@@ -77,7 +77,7 @@ pub fn pack_with_codec(
 fn decode_main(kind: u32, codec: u8, data: &[u8], expected: usize) -> Result<Vec<u8>> {
     match (kind, codec) {
         (1, 1 | 2) => image::decompress(codec, data, expected),
-        (2 | 4..=8, 3) => media::decompress(data, expected),
+        (0 | 2 | 4..=8, 3) => media::decompress(data, expected),
         (1, 4) => idot::decompress(data, expected),
         (7, 5) => pcm::decompress(data, expected),
         _ => Err(Error::Unsupported),

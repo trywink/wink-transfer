@@ -69,7 +69,8 @@ fn every_request_and_receiver_mask() {
     // Each row names the only possible transform and its expected v1 wire ID.
     type Row<'a> = (u32, &'a [u8], &'a [u8], Codec, CodecResult<u8>);
     let rows: &[Row<'_>] = &[
-        (0, b"raw", b"", Auto, Err(CodecUnavailable)),
+        (0, b"raw", b"", Brotli9, Err(NoGain)),
+        (0, &voice, b"", Brotli9, Ok(3)),
         (1, &webp, b"", WebpLossless, Ok(1)),
         (1, &delta, b"", DeltaBrotli6, Ok(2)),
         (1, &tiny, b"", WebpLossless, Err(NoGain)),

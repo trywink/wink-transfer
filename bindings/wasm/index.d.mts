@@ -77,7 +77,7 @@ export interface WinkTransfer {
     options: Options<Codec.WEBP_LOSSLESS | Codec.DELTA_BROTLI6 | Codec.PNG_EXACT>): Promise<TransferPacket>;
   compress(media: Single<MediaKind.WAV>,
     options: Options<Codec.BROTLI9 | Codec.DELTA_PCM>): Promise<TransferPacket>;
-  compress(media: Single<MediaKind.AUDIO | Exact> | Video,
+  compress(media: Single<MediaKind.RAW | MediaKind.AUDIO | Exact> | Video,
     options: Options<Codec.BROTLI9>): Promise<TransferPacket>;
   /** Lossy. Restoring this packet produces a JPEG derivative. */
   compressAsJpeg(media: Single<MediaKind.JPEG | MediaKind.HEIC | MediaKind.WEBP>,

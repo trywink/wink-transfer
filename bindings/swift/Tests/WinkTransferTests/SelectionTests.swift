@@ -66,6 +66,12 @@ final class SelectionTests: XCTestCase {
         XCTAssertEqual(try WinkTransfer.compress(.audio(voice), receiver: [.uncompressed, .webPLossless])[5], 0)
         XCTAssertEqual(try WinkTransfer.compress(.make(.video(movie), codec: .uncompressed))[5], 0)
         XCTAssertEqual(try WinkTransfer.compress(.make(.raw(movie), codec: .default))[5], 0)
+        for codec in [WinkTransfer.Codec.default, .brotli9] {
+            let raw = try WinkTransfer.compress(.make(.raw(voice), codec: codec))
+            XCTAssertEqual(raw[5], 3)
+            guard case .raw(let restored) = try WinkTransfer.restore(raw) else { return XCTFail("Expected raw") }
+            XCTAssertEqual(restored, voice)
+        }
         XCTAssertThrowsError(try WinkTransfer.compress(.raw(movie), receiver: [])) {
             XCTAssertEqual($0 as? WinkTransfer.CodecError, .codecUnavailable)
         }

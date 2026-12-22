@@ -52,6 +52,10 @@ Tests used Chrome 159, Firefox 162 and Playwright WebKit 27.2 on macOS, Chrome 1
 
 [Measure your own files](PERFORMANCE.md) · [Swift example](#swift--ios-macos-and-linux) · [Kotlin example](#kotlin--android-macos-and-linux) · [Web example](#web--javascript-and-typescript)
 
+## Other files
+
+Use Swift `.raw(url)`, Kotlin `Media.Raw(file)` or Web `Media.raw(name)` to preserve every byte of any file. All platforms support default Brotli 5 and explicit Brotli 9. The file stays raw on restore. If your receiver predates compressed raw packets, restrict the receiver list to Uncompressed for raw files.
+
 ## Default Encoding
 
 The [README examples](../README.md#swift) use **default compression**. It selects a lossless encoding for each file based on its format and the receiver’s capabilities. Lossy conversions always require an explicit choice.
@@ -60,6 +64,7 @@ Omit `codec` or pass Swift `.default`, Kotlin `Codec.Default` or Web `Codec.DEFA
 
 | Media | Input | Default encoding |
 | --- | --- | --- |
+| Other | Raw file | Brotli 5 on the entire file |
 | Image | Two-band iDOT PNG | PNG Exact preserves the complete file, including its color profile |
 | Image | Plain PNG · RGB8 or RGBA8 | Lossless WebP |
 | Image | Plain PNG · RGBA16 | Pixel differences, then Brotli 6 |

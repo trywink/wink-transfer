@@ -136,7 +136,13 @@ fn empty_inputs_are_rejected_and_large_files_stream() {
         .set_len(MAX as u64 + 1)
         .unwrap();
     let n = wink_transfer::packet_size(0, &input, None).unwrap();
-    assert_eq!(n, MAX + 1 + 36 * 18);
+    assert!(n < MAX);
+    for kind in [1, 3] {
+        assert_eq!(
+            wink_transfer::packet_size(kind, &input, None).unwrap(),
+            MAX + 1 + 36 * 18
+        );
+    }
     assert!(!output.exists());
     compress_file(0, &input, None, &output).unwrap();
     assert_eq!(fs::metadata(&output).unwrap().len(), n as u64);

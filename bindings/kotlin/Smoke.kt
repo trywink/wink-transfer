@@ -36,6 +36,12 @@ private fun codecChecks(root: File) {
     val duplicate = runCatching { WinkTransfer.compress(file, output) }.exceptionOrNull()
     check(duplicate is WinkTransfer.TransferFailed && duplicate.reason == WinkTransfer.Failure.OutputExists)
     check(output.readBytes().contentEquals(packed))
+    for (codec in listOf(Codec.Default, Codec.Brotli9)) {
+        val raw = WinkTransfer.compress(Media.Raw(input), File(root, "raw-$codec"), codec)
+        check(raw.file.readBytes()[5].toInt() == 3)
+        val decoded = WinkTransfer.restore(raw, File(root, "decoded-$codec"))
+        check(decoded is Media.Raw && decoded.main.readBytes().contentEquals(audio))
+    }
     println("Typed codec JNI checks passed")
 }
 

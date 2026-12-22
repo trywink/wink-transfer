@@ -62,11 +62,17 @@ async function verify(url) {
     }
     await reject(() => api.compress(Media.wav(source), {codec: Codec.BROTLI9}), WinkErrorCode.NO_GAIN);
     const audio = await create(4096);
+    const raw = await api.compress(Media.raw(source));
+    if ((await file(add(raw.name))).size >= length) throw Error('Expected compressed raw blocks');
+    const decoded = await api.restore(raw);
+    if (decoded.kind !== MediaKind.RAW) throw Error('Wrong raw kind');
+    await check(decoded.input, length);
     const resized = await (await root.getFileHandle(source)).createSyncAccessHandle();
     try { resized.truncate(length - 1); } finally { resized.close(); }
     const boundary = await api.compress(Media.raw(source));
     const exact = await file(add(boundary.name));
-    if (exact.size !== length - 1 + 36 || new Uint8Array(await exact.slice(4, 5).arrayBuffer())[0] !== 1)
+    const [version, codec] = new Uint8Array(await exact.slice(4, 6).arrayBuffer());
+    if (exact.size >= length - 1 || version !== 1 || codec !== 3)
       throw Error('Expected WNKT1 at 64 MiB');
     await root.removeEntry(boundary.name);
     names.delete(boundary.name);

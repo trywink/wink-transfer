@@ -114,7 +114,10 @@ export class Wink {
         // Whole-file transforms cannot operate on independently framed WNKT2 blocks.
         if (codec === Codec.PNG_EXACT || codec === Codec.DELTA_PCM)
           throw new WinkError('codecUnavailable');
-        const main = b ? this.#encoder(Kind.RAW, Codec.UNCOMPRESSED) : this.#encoder(blockKind(kind), codec, receiver, true);
+        if (!b && kind !== blockKind(kind) && codec !== undefined &&
+            codec !== Codec.DEFAULT && codec !== Codec.UNCOMPRESSED) throw new WinkError('codecUnavailable');
+        const mainCodec = kind === blockKind(kind) ? codec : Codec.UNCOMPRESSED;
+        const main = b ? this.#encoder(Kind.RAW, Codec.UNCOMPRESSED) : this.#encoder(blockKind(kind), mainCodec, receiver, true);
         const side = b && this.#encoder(Kind.AUDIO, codec, receiver, true);
         return withOutput(root, created, output => writeStream(output, kind, a, b,
           bytes => this.#packBytes(main, bytes), bytes => this.#packBytes(side, bytes)));
@@ -363,7 +366,7 @@ async function restoreStream(root, created, source, decode) {
         view.getUint32(24, true) === 0 && view.getUint32(28, true) === 0 &&
         encoded > 0 && encoded <= size - position - 40 &&
         (inner[5] === 0 ? encoded === original :
-          inner[5] === 3 && expected !== Kind.RAW && encoded < original));
+          inner[5] === 3 && (expected !== Kind.RAW || kind === Kind.RAW) && encoded < original));
       if (output) {
         const result = decode(readAt(source, position, 36 + encoded));
         requireValid(result.main.length === original && result.kind === expected && !result.audio.length);

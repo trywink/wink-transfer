@@ -54,6 +54,11 @@ pub(super) fn encode(
     let mut total = HEADER + TRAILER;
     let main_selection = if audio.is_some() {
         Selection::new(0, false, Codec::Original, CodecSupport::ORIGINAL)?
+    } else if matches!(kind, 1 | 3) {
+        if !matches!(codec, Codec::Auto | Codec::Original) {
+            return Err(crate::CodecError::CodecUnavailable);
+        }
+        Selection::new(0, false, Codec::Original, supported)?
     } else {
         Selection::new(frame_kind(kind), false, codec, supported)?
     };
@@ -152,7 +157,14 @@ pub(super) fn decode(
             frame.resize(packet::HEADER, 0);
             src.read_exact(&mut frame)?;
             let (k, wire, m, a, om, oa, _) = packet::parse_header(&frame)?;
-            if !matches!(wire, 0 | 3) || k != inner || om != n || m > n || a != 0 || oa != 0 {
+            if (inner == 0 && kind != 0 && wire != 0)
+                || !matches!(wire, 0 | 3)
+                || k != inner
+                || om != n
+                || m > n
+                || a != 0
+                || oa != 0
+            {
                 return Err(Error::Invalid);
             }
             hash.update(&frame);

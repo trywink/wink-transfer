@@ -1,5 +1,6 @@
 import { MediaKind, Codec, Media, TransferPacket, loadWinkTransfer } from './index.mjs';
 const api = await loadWinkTransfer('./wink_transfer.wasm');
+await api.compress(Media.raw('opaque.bin'), {codec: Codec.BROTLI9});
 const packet = await api.compress(Media.png('capture.png'));
 await api.compress(Media.png('capture.png'), {codec: Codec.PNG_EXACT, receiver: [Codec.PNG_EXACT]});
 await api.compress(Media.wav('tone.wav'), {codec: Codec.DELTA_PCM, receiver: [Codec.DELTA_PCM]});

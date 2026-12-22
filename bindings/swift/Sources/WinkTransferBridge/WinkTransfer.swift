@@ -163,7 +163,7 @@ extension WinkTransfer {
             case (.png, .deltaBrotli6): value = WT_CODEC_DELTA_BROTLI6
             case (.png, .pngExact): value = WT_CODEC_PNG_EXACT
             case (.wav, .deltaPcm): value = WT_CODEC_DELTA_PCM
-            case (.audio, .brotli9), (.video(_, .some), .brotli9),
+            case (.raw, .brotli9), (.audio, .brotli9), (.video(_, .some), .brotli9),
                  (.jpeg, .brotli9), (.heic, .brotli9), (.webp, .brotli9),
                  (.wav, .brotli9), (.mov, .brotli9):
                 value = WT_CODEC_BROTLI9
