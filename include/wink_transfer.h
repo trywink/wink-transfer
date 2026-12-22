@@ -34,7 +34,8 @@ typedef struct WtBuffer { uint8_t *data; size_t len; } WtBuffer;
  * once output pointer validation succeeds. Do not copy owning buffers.
  * wt_free accepts NULL, clears its slot, and permits repeated calls on that slot.
  * Only wt_free may release buffers. Pointer validity is caller responsibility.
- * Panic containment requires a Rust unwind build (not panic=abort).
+ * The published native libraries return 5 if Rust panics. A build with panic=abort
+ * ends the process instead, and WebAssembly traps.
  */
 uint32_t wt_version(void);
 int32_t wt_pack(uint32_t kind, const uint8_t *input, size_t input_len,

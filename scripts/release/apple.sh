@@ -15,7 +15,7 @@ trap 'rm -rf "$stage"' EXIT
 export CARGO_PROFILE_RELEASE_OPT_LEVEL=s
 export CARGO_PROFILE_RELEASE_LTO=fat
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
-export CARGO_PROFILE_RELEASE_PANIC=abort
+export CARGO_PROFILE_RELEASE_PANIC=unwind
 export CARGO_PROFILE_RELEASE_STRIP=debuginfo
 
 "$swift_dir/build-xcframework.sh"
