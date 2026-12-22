@@ -48,6 +48,22 @@ const packet = await transfer.compress(Media.png('capture.png'))
 const restored = await transfer.restore(packet)
 ```
 
+## Restore untrusted packets
+
+`restore` has no output limit by default, and a small packet can restore very large files. A packet of 1,036 bytes can write 80 MiB. When a packet comes from someone you do not trust, pass the most bytes you accept. This option is newer than release 0.1.3.
+
+| | Call with a 64 MiB maximum | Error over the maximum |
+| --- | --- | --- |
+| Swift | `WinkTransfer.restore(packet, to: directory, maxOutputBytes: 64 * 1024 * 1024)` | `WinkError.limitExceeded` |
+| Kotlin | `WinkTransfer.restore(packet, directory, maxOutputBytes = 64L * 1024 * 1024)` | `TransferFailed` with `Failure.LimitExceeded` |
+| Web | `transfer.restore(packet, { maxOutputBytes: 64 * 1024 * 1024 })` | `WinkErrorCode.LIMIT` |
+| Rust | `decompress_file_with_limit(input, output_dir, 64 * 1024 * 1024)` | `Error::Limit` |
+| C | `wt_decompress_file_with_limit(…, 67108864, &kind)` | `2` |
+
+The maximum covers the main file and any separate audio together. A packet that declares more fails before any file is created. The bytes actually restored are checked too, so a false declared size cannot pass the maximum. A failed restore leaves no files. A packet of exactly the maximum succeeds.
+
+The maximum limits storage, not memory. Restoring a packet can still use memory for up to 64 MiB of packet data and its decoded contents. The checksum in a packet detects damage and does not prove who sent it.
+
 ## How does it work?
 
 ![Swift, Kotlin and Web call Rust, which selects a lossless codec, wraps the result in a WNKT packet and restores it on any client.](docs/assets/architecture.svg)

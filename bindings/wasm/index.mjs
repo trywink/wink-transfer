@@ -49,9 +49,9 @@ export async function loadWinkTransfer(url) {
     async compressAsHevc(media) {
       return TransferPacket.open(await files.transcode(media, 'hevc'));
     },
-    async restore(packet) {
+    async restore(packet, options) {
       if (!(packet instanceof TransferPacket)) throw TypeError('Expected a TransferPacket');
-      return files.restore(packet.name, Media);
+      return files.restore(packet.name, Media, options);
     },
   });
 }

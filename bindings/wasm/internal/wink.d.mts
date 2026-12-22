@@ -43,7 +43,7 @@ export declare class Wink {
   decompress(packet: Uint8Array): Decoded;
   constructor(instance: WebAssembly.Instance);
   compress(kind: MediaKind, input: string, audio?: string): Promise<string>;
-  decompress(packet: string): Promise<{kind: MediaKind; main: string; audio?: string}>;
+  decompress(packet: string, maxOutputBytes?: number): Promise<{kind: MediaKind; main: string; audio?: string}>;
   pack(kind: MediaKind, input: Uint8Array, audio?: Uint8Array): OwnedBytes;
   unpack(packet: Uint8Array): Decoded;
 }

@@ -67,6 +67,11 @@ int32_t wt_packet_size_with_codec(uint32_t kind, uint32_t codec, uint32_t suppor
 int32_t wt_decompress_file(const uint8_t *input, size_t input_len,
                            const uint8_t *output_dir, size_t output_dir_len,
                            uint32_t *kind);
+/* For untrusted packets. Returns 2 if the restored files would take more than
+ * max_output bytes together. A larger declared size fails before any output. */
+int32_t wt_decompress_file_with_limit(const uint8_t *input, size_t input_len,
+                                      const uint8_t *output_dir, size_t output_dir_len,
+                                      uint64_t max_output, uint32_t *kind);
 #endif
 #ifdef __cplusplus
 }

@@ -58,6 +58,8 @@ fun roundTrip(source: File, output: File, directory: File): Media {
 
 For a received file, use `TransferPacket(receivedFile)`. Read the restored file from `main` and any separate audio track from `audio`. Use `Media.Audio(m4a)` or `Media.Video(mp4, m4a)` for prepared tracks.
 
+For a packet from an untrusted sender, [set a maximum](../../README.md#restore-untrusted-packets) with `restore(packet, directory, maxOutputBytes = limit)`.
+
 ## Choose a codec
 
 Omit `codec` for automatic selection. To require a [codec](../../docs/CODECS.md), pass it separately.

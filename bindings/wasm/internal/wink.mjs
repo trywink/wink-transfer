@@ -94,8 +94,8 @@ export class Wink {
     }
     return this.#packBytes(encode, input, audio);
   }
-  decompress(input) {
-    if (typeof input === 'string') return this.decompressPath(input);
+  decompress(input, maxOutputBytes) {
+    if (typeof input === 'string') return this.decompressPath(input, maxOutputBytes);
     return this.unpack(input);
   }
   async compressPath(kind, input, audio, codec, receiver) {
@@ -132,21 +132,29 @@ export class Wink {
       } finally { this.e.wt_free(out); }
     });
   }
-  async decompressPath(input) {
+  async decompressPath(input, maxOutputBytes = Infinity) {
     return this.paths(async (root, held, allocations, created) => {
       const h = await this.openInput(root, input, held);
       if (h.getSize() >= 5) {
         const prefix = readAt(h, 0, 5);
         if (viewOf(prefix).getUint32(0, true) === MAGIC && prefix[4] === 2)
-          return restoreStream(root, created, h, packet => this.unpack(packet));
+          return restoreStream(root, created, h, packet => this.unpack(packet), maxOutputBytes);
       }
       if (h.getSize() > MAX_PAYLOAD_BYTES + 36) throw RangeError('Packet too large');
+      if (h.getSize() >= 36) {
+        const header = viewOf(readAt(h, 0, 36));
+        if (header.getUint32(0, true) === MAGIC && header.getUint8(4) === 1 &&
+            header.getUint32(20, true) + header.getUint32(24, true) > maxOutputBytes) throw new WinkError('limit');
+      }
       const [p, n] = this.readHandle(h, allocations);
       const out = this.alloc(20); allocations.push([out, 20]);
       new Uint8Array(this.e.memory.buffer, out, 20).fill(0);
       try {
         check(this.e.wt_unpack(p, n, out, out + 4, out + 12));
-        const kind = new DataView(this.e.memory.buffer).getUint32(out, true);
+        const result = new DataView(this.e.memory.buffer, out, 20);
+        // A re-encoded PNG can be larger than the original size in the header.
+        if (result.getUint32(8, true) + result.getUint32(16, true) > maxOutputBytes) throw new WinkError('limit');
+        const kind = result.getUint32(0, true);
         const main = await this.writeResult(root, out + 4, created);
         const audio = new DataView(this.e.memory.buffer).getUint32(out + 16, true)
           ? await this.writeResult(root, out + 12, created) : undefined;
@@ -337,7 +345,7 @@ function requireValid(condition) {
   if (!condition) throw new WinkError('invalid');
 }
 
-async function restoreStream(root, created, source, decode) {
+async function restoreStream(root, created, source, decode, maxOutputBytes) {
   const size = source.getSize();
   requireValid(Number.isSafeInteger(size) && size >= 36);
   const header = readAt(source, 0, 32);
@@ -349,6 +357,8 @@ async function restoreStream(root, created, source, decode) {
     fields.getUint32(28, true) === crc32(header.subarray(0, 28)) &&
     kind <= Kind.MOV && mainSize > 0 && (!audioSize || kind === Kind.VIDEO) &&
     Number.isSafeInteger(mainSize + audioSize) && mainSize + audioSize > MAX_PAYLOAD_BYTES);
+  // Each block below must restore to exactly its share of this total.
+  if (mainSize + audioSize > maxOutputBytes) throw new WinkError('limit');
 
   // The exclusive OPFS handle keeps the packet stable between the two passes.
   // Check all framing and the trailer before decoding or creating any output.
@@ -463,10 +473,10 @@ function fileMedia(media) {
   return media;
 }
 
-function checkedOptions(options) {
+function checkedOptions(options, names = ['codec', 'receiver']) {
   if (!options || typeof options !== 'object' || Array.isArray(options) || ArrayBuffer.isView(options)
-      || options instanceof ArrayBuffer || Object.keys(options).some(key => key !== 'codec' && key !== 'receiver'))
-    throw TypeError('Expected codec and receiver options');
+      || options instanceof ArrayBuffer || Object.keys(options).some(key => !names.includes(key)))
+    throw TypeError(`Expected ${names.join(' and ')} options`);
   return options;
 }
 
@@ -531,8 +541,11 @@ export async function openFiles(url) {
         return await core.compress({kind: audioOnly ? Kind.AUDIO : Kind.VIDEO, input: temp});
       } finally { await root.removeEntry(temp); }
     },
-    async restore(name, Media) {
-      const {kind, main, audio} = await core.decompress(leaf(name));
+    async restore(name, Media, options = {}) {
+      const {maxOutputBytes} = checkedOptions(options, ['maxOutputBytes']);
+      if (maxOutputBytes !== undefined && (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 0))
+        throw RangeError('maxOutputBytes must be a nonnegative safe integer');
+      const {kind, main, audio} = await core.decompress(leaf(name), maxOutputBytes);
       switch (kind) {
         case Kind.RAW: return Media.raw(main);
         case Kind.PNG: return Media.png(main);

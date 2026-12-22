@@ -49,5 +49,14 @@ object WinkTransfer {
     }
 
     @JvmStatic fun restore(packet: TransferPacket, outputDirectory: File): Media =
-        readPacket(packet.file, outputDirectory)
+        readPacket(packet.file, outputDirectory, Long.MAX_VALUE)
+
+    /**
+     * Restore an untrusted packet. Fails with [Failure.LimitExceeded] if its files would take more
+     * than [maxOutputBytes] together. A larger declared size fails before any file is created.
+     */
+    @JvmStatic fun restore(packet: TransferPacket, outputDirectory: File, maxOutputBytes: Long): Media {
+        require(maxOutputBytes >= 0) { "Expected a nonnegative output limit" }
+        return readPacket(packet.file, outputDirectory, maxOutputBytes)
+    }
 }

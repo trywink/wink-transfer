@@ -93,6 +93,10 @@ export interface WinkTransfer {
   compressAsH264(media: Single<MediaKind.MOV>): Promise<TransferPacket>;
   /** Lossy. Restores an MP4 file with HEVC video and optional AAC audio. */
   compressAsHevc(media: Single<MediaKind.MOV>): Promise<TransferPacket>;
-  restore(packet: TransferPacket): Promise<Media>;
+  /**
+   * Set maxOutputBytes for untrusted packets. Rejects with WinkErrorCode.LIMIT if the restored files
+   * would take more bytes together. A larger declared size fails before any file is created.
+   */
+  restore(packet: TransferPacket, options?: { readonly maxOutputBytes?: number }): Promise<Media>;
 }
 export declare function loadWinkTransfer(url: URL | string): Promise<WinkTransfer>;

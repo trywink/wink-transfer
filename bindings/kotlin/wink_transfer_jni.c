@@ -35,7 +35,7 @@ JNIEXPORT jint JNICALL Java_dev_trywink_transfer_NativeFiles_encodePaths(JNIEnv 
 done:
     free(i); free(a); free(o); return (jint)rc;
 }
-JNIEXPORT jint JNICALL Java_dev_trywink_transfer_NativeFiles_decompressPaths(JNIEnv *e, jobject self, jbyteArray input, jbyteArray output) {
+JNIEXPORT jint JNICALL Java_dev_trywink_transfer_NativeFiles_decompressPaths(JNIEnv *e, jobject self, jbyteArray input, jbyteArray output, jlong max_output) {
     (void)self;
     if (!input || !output) { fail(e,"java/lang/NullPointerException","paths required"); return 0; }
     jsize il = (*e)->GetArrayLength(e,input), ol = (*e)->GetArrayLength(e,output);
@@ -43,7 +43,7 @@ JNIEXPORT jint JNICALL Java_dev_trywink_transfer_NativeFiles_decompressPaths(JNI
     jbyte *i = NULL, *o = NULL; uint32_t kind = 0;
     if (il && !(i = snapshot(e,input,il))) goto done;
     if (ol && !(o = snapshot(e,output,ol))) goto done;
-    rc = wt_decompress_file((uint8_t *)i,(size_t)il,(uint8_t *)o,(size_t)ol,&kind);
+    rc = wt_decompress_file_with_limit((uint8_t *)i,(size_t)il,(uint8_t *)o,(size_t)ol,(uint64_t)max_output,&kind);
 done:
     // Media kinds are nonnegative. Return errors separately as negative statuses.
     free(i); free(o); return rc ? -(jint)rc : (jint)kind;

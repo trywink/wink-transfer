@@ -82,10 +82,63 @@ async function verify(url) {
     if (tracks.kind !== MediaKind.VIDEO) throw Error('Wrong track kind');
     await check(tracks.input, length - 1);
     await check(tracks.audio, 4096);
+    await verifyLimit({api, root, add, reject});
     return {sha256, size: data.length};
   } finally {
     for (const name of names) await root.removeEntry(name);
   }
+}
+const decode = text => Uint8Array.from(atob(text), char => char.charCodeAt(0));
+
+async function verifyLimit({api, root, add, reject}) {
+  async function save(...parts) {
+    const name = add(crypto.randomUUID());
+    const writer = await (await root.getFileHandle(name, {create: true})).createWritable();
+    await writer.write(new Blob(parts));
+    await writer.close();
+    return TransferPacket.open(name);
+  }
+  // Count created files, since a failure also removes what it had created.
+  const open = FileSystemDirectoryHandle.prototype.getFileHandle;
+  let created = 0;
+  FileSystemDirectoryHandle.prototype.getFileHandle = function (name, options) {
+    if (options?.create) created++;
+    return open.call(this, name, options);
+  };
+  async function refuse(packet, maxOutputBytes, code, files = 0) {
+    created = 0;
+    await reject(() => api.restore(packet, {maxOutputBytes}), code);
+    if (created !== files) throw Error(`Created ${created} files instead of ${files}`);
+  }
+  async function accept(packet, maxOutputBytes) {
+    const {input} = await api.restore(packet, {maxOutputBytes});
+    if ((await (await root.getFileHandle(add(input))).getFile()).size !== maxOutputBytes)
+      throw Error('Wrong restored length');
+  }
+  try {
+    // 1,036 bytes that restore 80 MiB of zeros: header, 20 times the same block, trailer.
+    const block = decode('V05LVAEDAAAAAAAADgAAAAAAAAAAAEAAAAAAAAAAAADFXIcfm///PwAkAOKxQHLvfwA=');
+    const small = await save(decode('V05LVAIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAGUcFpE='), ...Array(20).fill(block), decode('2eiUVQ=='));
+    for (const limit of [0, 67108864, 83886079]) await refuse(small, limit, WinkErrorCode.LIMIT);
+    await accept(small, 83886080);
+
+    // The last block declares 100 bytes and expands to 4 MiB.
+    const liar = await save(decode('V05LVAIAAAAAAAAAZAAABAAAAAAAAAAAAAAAAOAE8KE='), ...Array(16).fill(block),
+      decode('V05LVAEDAAAAAAAADgAAAAAAAABkAAAAAAAAAAAAAAA858BYm///PwAkAOKxQHLvfwA='), decode('uuIKUQ=='));
+    await refuse(liar, 67108964, WinkErrorCode.INVALID, 1);
+
+    // The header of this PNG packet says 92 bytes. The restored file has 143.
+    const png = await save(decode('V05LVAEBAAABAAAAWwAAAAAAAABcAAAAAAAAAAAAAABvTXSqV1BJMQgAAAAIAAAAA1JJRkZGAAAAV0VCUFZQOEw5AAAALwfAAQDNVSAiAh6IBAAAAACAAQAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEABERJ4GAA=='));
+    for (const limit of [91, 142]) await refuse(png, limit, WinkErrorCode.LIMIT);
+    await accept(png, 143);
+
+    for (const options of [{maxOutputBytes: -1}, {maxOutputBytes: NaN}, {maxOutputBytes: 1.5},
+                           {maxOutputBytes: '1'}, {maxOutput: 1}, 1]) {
+      try { await api.restore(png, options); }
+      catch (error) { if (error instanceof RangeError || error instanceof TypeError) continue; throw error; }
+      throw Error('Invalid output limit accepted');
+    }
+  } finally { FileSystemDirectoryHandle.prototype.getFileHandle = open; }
 }
 self.onmessage = async ({data}) => {
   try { self.postMessage(await verify(data)); }

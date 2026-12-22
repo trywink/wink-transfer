@@ -49,13 +49,14 @@ public enum WinkTransfer {
         try check(code)
     }
 
-    private static func decompress(_ input: URL, to outputDirectory: URL) throws -> UInt32 {
+    private static func decompress(_ input: URL, to outputDirectory: URL, maxOutput: UInt64) throws -> UInt32 {
         try checkVersion()
         let source = try pathBytes(input), destination = try pathBytes(outputDirectory)
         var kind: UInt32 = 0
         let code = source.withUnsafeBufferPointer { main in
             destination.withUnsafeBufferPointer { target in
-                wt_decompress_file(main.baseAddress, main.count, target.baseAddress, target.count, &kind)
+                wt_decompress_file_with_limit(main.baseAddress, main.count, target.baseAddress, target.count,
+                                              maxOutput, &kind)
             }
         }
         try check(code)
@@ -101,8 +102,9 @@ public enum WinkTransfer {
                      codec: selection.codec, receiver: receiver)
     }
 
-    package static func restoreFile(_ input: URL, to directory: URL) throws -> Media<URL> {
-        let kind = try decompress(input, to: directory)
+    package static func restoreFile(_ input: URL, to directory: URL,
+                                    maxOutput: UInt64 = .max) throws -> Media<URL> {
+        let kind = try decompress(input, to: directory, maxOutput: maxOutput)
         let main = directory.appendingPathComponent("main")
         switch kind {
         case 0: return .raw(main)

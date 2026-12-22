@@ -9,7 +9,8 @@ mod idot;
 mod pcm;
 #[cfg(unix)]
 pub use files::{
-    compress_file, compress_file_with_codec, decompress_file, packet_size, packet_size_with_codec,
+    compress_file, compress_file_with_codec, decompress_file, decompress_file_with_limit,
+    packet_size, packet_size_with_codec,
 };
 mod image;
 mod media;

@@ -272,12 +272,24 @@ pub unsafe extern "C" fn wt_decompress_file(
     m: usize,
     kind: *mut u32,
 ) -> i32 {
+    wt_decompress_file_with_limit(input, n, out, m, u64::MAX, kind)
+}
+#[cfg(unix)]
+#[no_mangle]
+pub unsafe extern "C" fn wt_decompress_file_with_limit(
+    input: *const u8,
+    n: usize,
+    out: *const u8,
+    m: usize,
+    max_output: u64,
+    kind: *mut u32,
+) -> i32 {
     if kind.is_null() {
         return crate::Error::Invalid as i32;
     }
     ptr::write(kind, 0);
     guard(|| {
-        let k = crate::decompress_file(path(input, n)?, path(out, m)?)?;
+        let k = crate::decompress_file_with_limit(path(input, n)?, path(out, m)?, max_output)?;
         ptr::write(kind, k);
         Ok(())
     })

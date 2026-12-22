@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #if !defined(_WIN32) && !defined(__wasm__)
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -96,12 +97,62 @@ static void files(void) {
                                        NULL, 0, PATH_ARGS(out)) == 9);
     assert(remove(input) == 0 && rmdir(dir) == 0);
 }
+
+/* A WNKT2 packet of 1036 bytes: header, 20 times the same block, trailer. Restores 80 MiB of zeros. */
+static const uint8_t stream_header[] = {
+    0x57, 0x4e, 0x4b, 0x54, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x65, 0x1c, 0x16, 0x91
+};
+static const uint8_t stream_block[] = {
+    0x57, 0x4e, 0x4b, 0x54, 0x01, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0e, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0xc5, 0x5c, 0x87, 0x1f, 0x9b, 0xff, 0xff, 0x3f, 0x00, 0x24,
+    0x00, 0xe2, 0xb1, 0x40, 0x72, 0xef, 0x7f, 0x00
+};
+static const uint8_t stream_trailer[] = {
+    0xd9, 0xe8, 0x94, 0x55
+};
+
+static void output_limit(void) {
+    char dir[4096], input[4120], out[4120], restored[4130];
+    const char *tmp = getenv("TMPDIR");
+    int n = snprintf(dir, sizeof dir, "%s/wt-limit-XXXXXX", tmp && tmp[0] == '/' ? tmp : "/tmp");
+    assert(n > 0 && (size_t)n < sizeof dir && mkdtemp(dir));
+    snprintf(input, sizeof input, "%s/input", dir);
+    snprintf(out, sizeof out, "%s/out", dir);
+    snprintf(restored, sizeof restored, "%s/main", out);
+    FILE *f = fopen(input, "wb");
+    assert(f && fwrite(stream_header, 1, sizeof stream_header, f) == sizeof stream_header);
+    for (int i = 0; i < 20; i++) assert(fwrite(stream_block, 1, sizeof stream_block, f) == sizeof stream_block);
+    assert(fwrite(stream_trailer, 1, sizeof stream_trailer, f) == sizeof stream_trailer);
+    assert(ftell(f) == 1036 && fclose(f) == 0);
+
+    const uint64_t total = 83886080;
+    uint32_t kind = 99;
+    /* Nothing can be created in a read-only directory, so 2 instead of 6 means nothing was tried. */
+    assert(chmod(dir, 0500) == 0);
+    assert(wt_decompress_file_with_limit(PATH_ARGS(input), PATH_ARGS(out), 67108864, &kind) == 2);
+    assert(kind == 0);
+    assert(wt_decompress_file_with_limit(PATH_ARGS(input), PATH_ARGS(out), total - 1, &kind) == 2);
+    assert(chmod(dir, 0700) == 0);
+    assert(wt_decompress_file_with_limit(PATH_ARGS(input), PATH_ARGS(out), total, NULL) == 1);
+    assert(access(out, F_OK) == -1);
+    assert(wt_decompress_file_with_limit(PATH_ARGS(input), PATH_ARGS(out), total, &kind) == 0);
+    struct stat info;
+    assert(kind == WT_RAW && stat(restored, &info) == 0 && (uint64_t)info.st_size == total);
+    assert(remove(restored) == 0 && rmdir(out) == 0);
+    assert(wt_decompress_file(PATH_ARGS(input), PATH_ARGS(out), &kind) == 0);
+    assert(remove(restored) == 0 && rmdir(out) == 0);
+    assert(remove(input) == 0 && rmdir(dir) == 0);
+}
 #endif
 
 int main(void) {
     memory();
 #if !defined(_WIN32) && !defined(__wasm__)
     files();
+    output_limit();
 #endif
     return 0;
 }

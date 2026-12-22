@@ -88,6 +88,8 @@ const wasmUrl = '/wink/wink_transfer.wasm';
 
 Use `TransferPacket.open('received.wnkt')` to reference a packet saved by another client. Opening wraps the filename. Restoration validates the packet. Await each operation before starting the next one on the same instance.
 
+For a packet from an untrusted sender, [set a maximum](https://github.com/trywink/wink-transfer#restore-untrusted-packets) with `transfer.restore(packet, { maxOutputBytes: limit })`.
+
 | Input | Factory |
 | --- | --- |
 | Arbitrary file | `Media.raw('report.pdf')` |

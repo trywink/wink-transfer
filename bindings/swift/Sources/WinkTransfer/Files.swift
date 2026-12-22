@@ -16,4 +16,12 @@ public enum WinkTransfer {
     public static func restore(_ packet: TransferPacket, to directory: URL) throws -> Media {
         try Media(restored: Bridge.restoreFile(packet.file, to: directory))
     }
+
+    /// Restore an untrusted packet. Throws `WinkError.limitExceeded` if its files would take more
+    /// than `maxOutputBytes` together. A larger declared size fails before any file is created.
+    public static func restore(_ packet: TransferPacket, to directory: URL,
+                               maxOutputBytes: Int64) throws -> Media {
+        guard let limit = UInt64(exactly: maxOutputBytes) else { throw WinkError.invalidInput }
+        return try Media(restored: Bridge.restoreFile(packet.file, to: directory, maxOutput: limit))
+    }
 }

@@ -116,6 +116,7 @@ pub(super) fn decode(
     h: &[u8; HEADER],
     parent: &Path,
     dest: &Path,
+    max_output: u64,
 ) -> Result<u32> {
     let kind = u32::from_le_bytes(h[8..12].try_into().unwrap());
     if kind > 8 {
@@ -129,6 +130,10 @@ pub(super) fn decode(
     let total = main.checked_add(audio).ok_or(Error::Limit)?;
     if main == 0 || total <= MAX || (audio != 0 && kind != 3) || *h != header(kind, main, audio) {
         return Err(Error::Invalid);
+    }
+    // Each block below must restore to exactly its share of this total.
+    if total as u64 > max_output {
+        return Err(Error::Limit);
     }
     let frames = main.div_ceil(BLOCK) + audio.div_ceil(BLOCK);
     let payload = len

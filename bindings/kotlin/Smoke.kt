@@ -127,6 +127,33 @@ private fun largeFileCheck(root: File) {
     println("WAV ${source.length()} bytes restored, packet ${packet.file.length()} bytes, SHA-256 $hash")
 }
 
+private fun outputLimitCheck(root: File) {
+    // 1,036 bytes that restore 80 MiB of zeros: header, 20 times the same block, trailer.
+    fun decode(text: String): ByteArray = java.util.Base64.getDecoder().decode(text)
+    val block = decode("V05LVAEDAAAAAAAADgAAAAAAAAAAAEAAAAAAAAAAAADFXIcfm///PwAkAOKxQHLvfwA=")
+    val packet = WinkTransfer.TransferPacket(File(root, "small.wnkt"))
+    packet.file.outputStream().use { out ->
+        out.write(decode("V05LVAIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAGUcFpE="))
+        repeat(20) { out.write(block) }
+        out.write(decode("2eiUVQ=="))
+    }
+    check(packet.file.length() == 1036L)
+    val total = 80L * 1024 * 1024
+    val directory = File(root, "small-restored")
+    val before = root.list()!!.toSet()
+    for (limit in listOf(0L, 64L * 1024 * 1024, total - 1)) {
+        val error = runCatching { WinkTransfer.restore(packet, directory, limit) }.exceptionOrNull()
+        check(error is WinkTransfer.TransferFailed && error.reason == WinkTransfer.Failure.LimitExceeded) {
+            "Expected LimitExceeded at $limit, got $error"
+        }
+    }
+    expectFailure<IllegalArgumentException> { WinkTransfer.restore(packet, directory, -1) }
+    check(root.list()!!.toSet() == before)
+    val restored = WinkTransfer.restore(packet, directory, total)
+    check(restored is Media.Raw && restored.main.length() == total)
+    println("Output limit checks passed")
+}
+
 fun main() {
     val root = Files.createTempDirectory("wink-kotlin-").toFile()
     try {
@@ -134,6 +161,7 @@ fun main() {
         exactFileChecks(root)
         pcmCheck(root)
         largeFileCheck(root)
+        outputLimitCheck(root)
         val input = File(root, "ñ 😀 source\n.bin").apply { writeBytes(ByteArray(10000) { 42 }) }
         val audio = File(root, "音声.bin").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val formats = listOf(Media.Raw(input), Media.Png(input), Media.Audio(input), Media.Video(input, audio))

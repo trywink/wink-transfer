@@ -44,6 +44,8 @@ func roundTrip(imageURL: URL, packetURL: URL, newDirectoryURL: URL) throws -> Me
 
 Send `packet.file` with your transport. On receipt, pass `TransferPacket(file: receivedURL)` to `restore`. Match `case let .png(file)` to get the image URL.
 
+For a packet from an untrusted sender, [set a maximum](../../README.md#restore-untrusted-packets) with `restore(packet, to: directory, maxOutputBytes: limit)`.
+
 ## Choose a codec
 
 | Media | Additional codec choices beyond `.default` and `.uncompressed` |

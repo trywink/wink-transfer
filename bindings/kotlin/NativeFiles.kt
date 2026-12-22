@@ -42,7 +42,7 @@ private object NativeFiles {
     private external fun encodePaths(
         kind: Int, codec: Int, supported: Int, input: ByteArray, audio: ByteArray?, output: ByteArray
     ): Int
-    private external fun decompressPaths(input: ByteArray, output: ByteArray): Int
+    private external fun decompressPaths(input: ByteArray, output: ByteArray, maxOutput: Long): Int
 
     private fun fail(status: Int): Nothing {
         val reason = when (status) {
@@ -108,9 +108,9 @@ private object NativeFiles {
         if (status != 0) fail(status)
     }
 
-    fun read(input: File, directory: File): Media {
+    fun read(input: File, directory: File, maxOutput: Long): Media {
         val main = File(directory, "main")
-        val kind = decompressPaths(path(input), path(directory))
+        val kind = decompressPaths(path(input), path(directory), maxOutput)
         if (kind < 0) fail(-kind)
         return when (kind) {
             0 -> Media.Raw(main)
@@ -132,4 +132,5 @@ internal fun writePacket(media: Media, output: File, codec: Codec, receiver: Set
     NativeFiles.write(media, output, codec, receiver)
 
 @JvmSynthetic
-internal fun readPacket(input: File, directory: File): Media = NativeFiles.read(input, directory)
+internal fun readPacket(input: File, directory: File, maxOutput: Long): Media =
+    NativeFiles.read(input, directory, maxOutput)

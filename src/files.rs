@@ -220,7 +220,14 @@ fn prepare(
     Ok(size)
 }
 
+/// Restore a packet of any size. See `decompress_file_with_limit` for untrusted packets.
 pub fn decompress_file(input: &Path, output_dir: &Path) -> Result<u32> {
+    decompress_file_with_limit(input, output_dir, u64::MAX)
+}
+
+/// Restore a packet only if its files take at most `max_output` bytes together.
+/// A packet that declares more returns `Error::Limit` before anything is created.
+pub fn decompress_file_with_limit(input: &Path, output_dir: &Path, max_output: u64) -> Result<u32> {
     let parent = destination(output_dir)?;
     let (mut src, len) = source(input, usize::MAX)?;
     let mut h = [0; packet::HEADER];
@@ -232,6 +239,7 @@ pub fn decompress_file(input: &Path, output_dir: &Path) -> Result<u32> {
             h[..32].try_into().unwrap(),
             parent,
             output_dir,
+            max_output,
         );
     }
     if len > MAX + packet::HEADER {
@@ -241,6 +249,9 @@ pub fn decompress_file(input: &Path, output_dir: &Path) -> Result<u32> {
     let (kind, codec, m, a, om, oa, expected) = packet::parse_header(&h)?;
     if packet::HEADER + m + a != len {
         return Err(Error::Invalid);
+    }
+    if (om + oa) as u64 > max_output {
+        return Err(Error::Limit);
     }
     let mut hash = crc32fast::Hasher::new();
     hash.update(&h[..32]);
@@ -271,6 +282,10 @@ pub fn decompress_file(input: &Path, output_dir: &Path) -> Result<u32> {
     }
     if let Some(b) = body {
         let decoded = crate::decode_main(kind, codec, &b, om)?;
+        // A re-encoded PNG can be larger than the original size in the header.
+        if decoded.len() as u64 > max_output {
+            return Err(Error::Limit);
+        }
         main.write_all(&decoded)?;
     }
     main.flush()?;

@@ -10,6 +10,9 @@ await api.compress(Media.audio('voice.m4a'), {codec: Codec.DELTA_PCM});
 await api.compress(Media.wav('tone.wav'), {codec: Codec.PNG_EXACT});
 const restored: Media = await api.restore(packet);
 await api.restore(TransferPacket.open(packet.name));
+await api.restore(packet, {maxOutputBytes: 64 * 1024 * 1024});
+// @ts-expect-error the output limit is a named option
+await api.restore(packet, 64 * 1024 * 1024);
 await api.compress(Media.video('a.mp4', 'b.m4a'), {codec: Codec.BROTLI9});
 await api.compress(Media.png('a.png'), {receiver: [Codec.UNCOMPRESSED]});
 // @ts-expect-error input must be an OPFS filename

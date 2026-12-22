@@ -60,4 +60,37 @@ final class LargeFileTests: XCTestCase {
         }
         XCTAssertEqual(count, total)
     }
+
+    func testOutputLimit() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+
+        // 1,036 bytes that restore 80 MiB of zeros: header, 20 times the same block, trailer.
+        var data = try XCTUnwrap(Data(base64Encoded: "V05LVAIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAGUcFpE="))
+        let block = try XCTUnwrap(Data(base64Encoded:
+            "V05LVAEDAAAAAAAADgAAAAAAAAAAAEAAAAAAAAAAAADFXIcfm///PwAkAOKxQHLvfwA="))
+        for _ in 0..<20 { data.append(block) }
+        data.append(try XCTUnwrap(Data(base64Encoded: "2eiUVQ==")))
+        XCTAssertEqual(data.count, 1036)
+        let packet = TransferPacket(file: root.appendingPathComponent("small.wnkt"))
+        try data.write(to: packet.file)
+
+        let total: Int64 = 80 * 1024 * 1024
+        let directory = root.appendingPathComponent("result")
+        for limit: Int64 in [0, 64 * 1024 * 1024, total - 1] {
+            XCTAssertThrowsError(try WinkTransfer.restore(packet, to: directory, maxOutputBytes: limit)) {
+                XCTAssertEqual($0 as? WinkError, .limitExceeded)
+            }
+        }
+        XCTAssertThrowsError(try WinkTransfer.restore(packet, to: directory, maxOutputBytes: -1)) {
+            XCTAssertEqual($0 as? WinkError, .invalidInput)
+        }
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: root.path), ["small.wnkt"])
+        guard case let .raw(file) = try WinkTransfer.restore(packet, to: directory, maxOutputBytes: total) else {
+            return XCTFail("Expected raw file")
+        }
+        XCTAssertEqual(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, Int(total))
+    }
 }
