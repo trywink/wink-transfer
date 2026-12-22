@@ -463,17 +463,33 @@ function fileMedia(media) {
   return media;
 }
 
+function checkedOptions(options) {
+  if (!options || typeof options !== 'object' || Array.isArray(options) || ArrayBuffer.isView(options)
+      || options instanceof ArrayBuffer || Object.keys(options).some(key => key !== 'codec' && key !== 'receiver'))
+    throw TypeError('Expected codec and receiver options');
+  return options;
+}
+
 export async function openFiles(url) {
   const response = await fetch(url);
   if (!response.ok) throw Error(`Could not load Wink Transfer (HTTP ${response.status})`);
   const core = await loadWink(response);
   return Object.freeze({
+    async compressBlob(kind, blob, options = {}) {
+      if (![MediaKind.RAW, MediaKind.PNG, MediaKind.AUDIO].includes(kind))
+        throw TypeError('Expected raw, PNG or M4A input');
+      const {codec, receiver} = checkedOptions(options);
+      // Use the native getter and reader even for a File or a cross-realm Blob.
+      const size = read(Blob.prototype, 'size').call(blob);
+      if (!size) throw new WinkError('invalid');
+      if (size > MAX_PAYLOAD_BYTES) throw new WinkError('limit');
+      const input = new Uint8Array(await Blob.prototype.arrayBuffer.call(blob));
+      const packet = core.compress({kind: kinds.get(kind), input, codec, receiver});
+      return new Blob([packet], {type: 'application/octet-stream'});
+    },
     async compress(media, options = {}) {
       const {kind, input, audio} = fileMedia(media);
-      if (!options || typeof options !== 'object' || Array.isArray(options) || ArrayBuffer.isView(options)
-          || options instanceof ArrayBuffer || Object.keys(options).some(key => key !== 'codec' && key !== 'receiver'))
-        throw TypeError('Expected codec and receiver options');
-      const {codec, receiver} = options;
+      const {codec, receiver} = checkedOptions(options);
       if (!kinds.has(kind)) throw TypeError('Invalid media kind');
       const name = await core.compress({
         kind: kinds.get(kind), input: leaf(input), audio: audio === undefined ? undefined : leaf(audio),

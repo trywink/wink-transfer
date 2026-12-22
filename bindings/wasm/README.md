@@ -3,7 +3,7 @@
 Use the [web release archive](https://github.com/trywink/wink-transfer/releases) for a standalone browser test or an app. Download the archive to run the example.
 
 ```sh
-curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.2/wink-transfer-web-0.1.2.tgz
+curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.3/wink-transfer-web-0.1.3.tgz
 ```
 
 ## Run the example
@@ -12,7 +12,7 @@ From the directory containing the archive, extract it and serve it locally with 
 
 ```sh
 mkdir -p wink
-tar -xzf wink-transfer-web-0.1.2.tgz --strip-components=1 -C wink
+tar -xzf wink-transfer-web-0.1.3.tgz --strip-components=1 -C wink
 python3 -m http.server 8080 --bind 127.0.0.1 --directory wink
 ```
 
@@ -25,10 +25,29 @@ For automation, wait for `#status[data-result="pass"]` or `#status[data-result="
 Install the release directly in your Vite project.
 
 ```sh
-npm install https://github.com/trywink/wink-transfer/releases/download/0.1.2/wink-transfer-web-0.1.2.tgz
+npm install https://github.com/trywink/wink-transfer/releases/download/0.1.3/wink-transfer-web-0.1.3.tgz
 ```
 
-Wink Transfer uses a dedicated module worker on HTTPS or localhost. Before starting it, save `capture.png` in the root of the origin private file system (OPFS) and close its writer. Create `transfer.worker.js` beside your app entry point.
+### Compress a Blob without storage
+
+Use `compressBlob` for a nonempty `Blob` or `File` up to 64 MiB. It returns a WNKT1 packet as a `Blob` without accessing OPFS. Run this in a worker to keep the UI responsive.
+
+```js
+import { loadWinkTransfer, MediaKind } from '@trywink/transfer';
+import wasmUrl from '@trywink/transfer/wink_transfer.wasm?url';
+
+const transfer = await loadWinkTransfer(wasmUrl);
+self.onmessage = async ({ data: screenshot }) => {
+  const packet = await transfer.compressBlob(MediaKind.PNG, screenshot);
+  self.postMessage(packet);
+};
+```
+
+Choose `MediaKind.PNG` for PNG pixels, `MediaKind.AUDIO` for M4A, or `MediaKind.RAW` to preserve the exact bytes of any file. The optional third argument takes the same `codec` and `receiver` options as `compress`. Compare the complete packet size with the source if you can also send the original file. The packet adds a 36-byte header.
+
+### Compress and restore files
+
+Use a dedicated module worker on HTTPS or localhost for the file API. Before starting it, save `capture.png` in the root of the origin private file system (OPFS) and close its writer. Create `transfer.worker.js` beside your app entry point.
 
 ```js
 import { loadWinkTransfer, Media, MediaKind } from '@trywink/transfer';

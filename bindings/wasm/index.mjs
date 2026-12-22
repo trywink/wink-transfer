@@ -33,6 +33,7 @@ export async function loadWinkTransfer(url) {
   const files = await openFiles(url);
   return Object.freeze({
     capabilities,
+    compressBlob: files.compressBlob,
     async compress(media, options) {
       return TransferPacket.open(await files.compress(media, options));
     },

@@ -83,3 +83,14 @@ await api.compressAsH264(Media.wav('voice.wav'));
 await api.compressAsHevc(Media.video('clip.mp4', 'voice.m4a'));
 // @ts-expect-error codec support is read-only
 supported.jpeg = false;
+
+const inputBlob = new Blob(['example']);
+const packetBlob: Blob = await api.compressBlob(MediaKind.RAW, inputBlob);
+await api.compressBlob(MediaKind.PNG, inputBlob, {codec: Codec.PNG_EXACT});
+await api.compressBlob(MediaKind.AUDIO, inputBlob, {codec: Codec.BROTLI9});
+// @ts-expect-error Raw blobs cannot request a PNG transform.
+await api.compressBlob(MediaKind.RAW, inputBlob, {codec: Codec.PNG_EXACT});
+// @ts-expect-error Use MediaKind.RAW for an opaque recording.
+await api.compressBlob(MediaKind.VIDEO, inputBlob);
+// @ts-expect-error A path is not a Blob.
+await api.compressBlob(MediaKind.RAW, 'file');

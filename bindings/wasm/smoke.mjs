@@ -106,3 +106,27 @@ try {
 } finally { wink.release(sound); wink.release(movie); }
 assert.throws(() => wink.compress({...explicit, input: sound}), TypeError);
 console.log('Typed codec selection, receiver limits, handles and errors passed');
+
+// No navigator.storage or OPFS is available in this test.
+import { loadWinkTransfer, MediaKind } from './index.mjs';
+const wasmURL = URL.createObjectURL(new Blob([await readFile(process.argv[2])]));
+try {
+  const transfer = await loadWinkTransfer(wasmURL);
+  const source = new Blob([raw]);
+  for (const [kind, id] of [[MediaKind.RAW, Kind.RAW], [MediaKind.AUDIO, Kind.AUDIO], [MediaKind.PNG, Kind.PNG]]) {
+    const blob = await transfer.compressBlob(kind, source);
+    assert.ok(blob instanceof Blob);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    assert.deepEqual(bytes, wink.compress(id, raw));
+    assert.deepEqual(wink.decompress(bytes).main, raw);
+  }
+  const exact = await transfer.compressBlob(MediaKind.RAW, source, {receiver: [Codec.UNCOMPRESSED]});
+  assert.equal(exact.size, source.size + 36);
+  await assert.rejects(transfer.compressBlob(MediaKind.VIDEO, source), TypeError);
+  await assert.rejects(transfer.compressBlob(MediaKind.RAW, raw), TypeError);
+  await assert.rejects(transfer.compressBlob(MediaKind.RAW, source, {quality: 1}), TypeError);
+  await assert.rejects(transfer.compressBlob(MediaKind.RAW, new Blob()), {code: 'invalid'});
+  const mib = new Blob([new Uint8Array(1024 * 1024)]);
+  await assert.rejects(transfer.compressBlob(MediaKind.RAW, new Blob([...Array(64).fill(mib), 'x'])), {code: 'limit'});
+  console.log('Public Blob compression without OPFS passed');
+} finally { URL.revokeObjectURL(wasmURL); }

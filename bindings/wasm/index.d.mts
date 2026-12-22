@@ -72,6 +72,11 @@ export interface ConversionCapabilities {
 export interface WinkTransfer {
   /** Browser encoder support for representative profiles. Actual inputs are checked separately. */
   capabilities(): Promise<ConversionCapabilities>;
+  /** Compress a nonempty Blob up to 64 MiB into a WNKT1 packet in memory, without OPFS. */
+  compressBlob(kind: MediaKind.RAW | MediaKind.PNG | MediaKind.AUDIO, blob: Blob, options?: Options): Promise<Blob>;
+  compressBlob(kind: MediaKind.PNG, blob: Blob,
+    options: Options<Codec.WEBP_LOSSLESS | Codec.DELTA_BROTLI6 | Codec.PNG_EXACT>): Promise<Blob>;
+  compressBlob(kind: MediaKind.RAW | MediaKind.AUDIO, blob: Blob, options: Options<Codec.BROTLI9>): Promise<Blob>;
   compress(media: Media, options?: Options): Promise<TransferPacket>;
   compress(media: Single<MediaKind.PNG>,
     options: Options<Codec.WEBP_LOSSLESS | Codec.DELTA_BROTLI6 | Codec.PNG_EXACT>): Promise<TransferPacket>;
