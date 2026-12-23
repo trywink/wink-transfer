@@ -47,7 +47,7 @@ runs:
       run: |
         cd "$RUNNER_TEMP"
         # A server that answers, but too slowly to finish in time, is asked again.
-        curl -fsSL --retry 3 --speed-limit 500000 --speed-time 15 https://github.com/JetBrains/kotlin/releases/download/v2.2.20/kotlin-compiler-2.2.20.zip -o compiler.zip
+        curl -fsSL --retry 3 --speed-limit 150000 --speed-time 15 https://github.com/JetBrains/kotlin/releases/download/v2.2.20/kotlin-compiler-2.2.20.zip -o compiler.zip
         echo "81f0264c9073b5cbbdb3ff8418cf2c5dac076879fc156fa1a6462f5a5acc4420  compiler.zip" | shasum -a 256 -c -
         unzip -q compiler.zip
         echo "KOTLINC=$RUNNER_TEMP/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
