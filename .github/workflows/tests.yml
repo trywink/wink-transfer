@@ -1,0 +1,169 @@
+name: Tests
+
+# A pull request builds each platform once, as a release would, and tests those same files. A release runs this too.
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run before it. Nothing else shares a group.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: android, runner: ubuntu-24.04 }
+          - { name: macos-x86_64, runner: macos-15-intel }
+          - { name: linux-x86_64, runner: ubuntu-24.04 }
+          - { name: linux-arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build
+        with:
+          platform: ${{ matrix.name }}
+          version: ${{ inputs.version || '0.0.0' }}
+
+  # On its own: every browser waits for it.
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build
+        with:
+          platform: web
+          version: ${{ inputs.version || '0.0.0' }}
+
+  swift-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ inputs.version || '0.0.0' }}
+      RUSTUP_TOOLCHAIN: '1.94.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Package the native SwiftPM library
+        run: scripts/release/build.sh "swift-linux-$ARCH" "$VERSION" "$RUNNER_TEMP/dist"
+      - name: Test SwiftPM and restore the original M4A and MP4 files
+        run: scripts/release/test-linux-swift.sh "$RUNNER_TEMP/dist/CWinkTransfer-linux-$ARCH.artifactbundle.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-swift-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/dist/*.artifactbundle.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  corpus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate and decode all source media
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends ffmpeg webp python3-venv
+          python3 -m venv .media-env
+          .media-env/bin/python -m pip install pypng==0.20220715.0
+          .media-env/bin/python conformance/fixtures.py corpus
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: media-input
+          path: corpus/
+          if-no-files-found: error
+          retention-days: 2
+
+  media:
+    needs: [web, corpus]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { group: linux, runner: ubuntu-24.04 }
+          - { group: windows, runner: windows-2025 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/media
+        with:
+          group: ${{ matrix.group }}
+
+  # The only Apple silicon job: these machines are scarce, so one of them builds for Apple and tests what it built.
+  mac:
+    needs: [web, corpus]
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build
+        with:
+          platform: swift
+          version: ${{ inputs.version || '0.0.0' }}
+      - uses: ./.github/actions/build
+        with:
+          platform: macos-arm64
+          version: ${{ inputs.version || '0.0.0' }}
+      - name: Test the files just built
+        run: |
+          mkdir corpus
+          cp "$RUNNER_TEMP"/dist/swift/WinkTransfer-SwiftPM.zip "$RUNNER_TEMP"/dist/macos-arm64/*.jar corpus/
+      - uses: ./.github/actions/media
+        with:
+          group: mac
+
+  # The one check that main requires. A job that failed, was cancelled or never ran counts as not passed.
+  passed:
+    name: All tests passed
+    if: always()
+    needs: [build, web, swift-linux, corpus, media, mac]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [[ "$result" == success ]] || exit 1; done
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packets-*
+          merge-multiple: true
+      # Each client restored the packets of its own system. These being the same, it can restore those of any other.
+      - name: Every system wrote the same packets
+        run: diff --from-file=packets-linux.txt packets-mac.txt packets-windows.txt

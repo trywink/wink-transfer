@@ -17,4 +17,5 @@ sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 flags=(-c release -j 2 --sdk "$sdk" --triple arm64-apple-ios16.0-simulator --scratch-path .build/ios)
 swift build "${flags[@]}" --product TransferConformance
 bin=$(swift build "${flags[@]}" --show-bin-path)
-exec xcrun simctl spawn "$WINK_SIMULATOR_UDID" "$bin/TransferConformance" "$@"
+# Standalone: the device does not need to be started.
+exec xcrun simctl spawn --standalone "$WINK_SIMULATOR_UDID" "$bin/TransferConformance" "$@"

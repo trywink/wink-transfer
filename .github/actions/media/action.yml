@@ -1,12 +1,9 @@
-name: Exchange media
-description: Run packaged clients against a shared corpus
+name: Test media
+description: Run the packaged clients of one system against the shared media
 inputs:
   group:
     required: true
-    description: OS group
-  phase:
-    required: true
-    description: encode or decode
+    description: mac, linux or windows
 runs:
   using: composite
   steps:
@@ -16,50 +13,33 @@ runs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
         node-version: '24'
-    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
-      if: runner.os == 'macOS'
-      with:
-        distribution: temurin
-        java-version: '21'
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
         name: media-input
         path: corpus
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-      if: inputs.phase == 'decode'
       with:
-        pattern: packets-*
-        merge-multiple: true
-        path: corpus/packets
+        name: dist-web
+        path: corpus
     - shell: bash
       env:
         GROUP: ${{ inputs.group }}
-        PHASE: ${{ inputs.phase }}
       run: |
-        set -euo pipefail
-        python -m venv .media-env
-        py=.media-env/bin/python
-        if [[ "$RUNNER_OS" == Windows ]]; then py=.media-env/Scripts/python.exe; fi
-        "$py" -m pip install pypng==0.20220715.0
+        # Browsers keep their files in the temporary folder. The default one on Windows is on a much slower disk.
+        if [[ "$RUNNER_OS" == Windows ]]; then export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"; fi
+        python -m pip install pypng==0.20220715.0
         npm install --prefix conformance/web --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
-        browsers=(firefox)
-        if [[ "$RUNNER_OS" == macOS ]]; then
-          browsers+=(webkit)
-          curl -fsSL --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.2.20/kotlin-compiler-2.2.20.zip -o compiler.zip
-          echo "81f0264c9073b5cbbdb3ff8418cf2c5dac076879fc156fa1a6462f5a5acc4420  compiler.zip" | shasum -a 256 -c -
-          unzip -q compiler.zip
-          export KOTLINC="$PWD/kotlinc/bin/kotlinc"
-          SIMULATOR=$(xcrun simctl create MediaTest com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro)
-          export SIMULATOR
-          trap 'xcrun simctl shutdown "$SIMULATOR" || true; xcrun simctl delete "$SIMULATOR"' EXIT
-          "$py" conformance/limit.py 420 "start the simulator" conformance-logs/simulator.log xcrun simctl bootstatus "$SIMULATOR" -b
-        fi
-        "$py" conformance/limit.py 420 "install the browsers" conformance-logs/browsers.log node conformance/web/node_modules/playwright-core/cli.js install "${browsers[@]}"
-        "$py" conformance/matrix.py corpus "$GROUP" "$PHASE" --logs conformance-logs
+        python conformance/matrix.py corpus "$GROUP" --logs conformance-logs
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: packets-${{ inputs.group }}
+        path: corpus/packets-${{ inputs.group }}.txt
+        if-no-files-found: error
+        retention-days: 2
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       if: always()
       with:
-        name: logs-${{ inputs.group }}-${{ inputs.phase }}-${{ github.run_attempt }}
+        name: logs-${{ inputs.group }}-${{ github.run_attempt }}
         path: conformance-logs/
         if-no-files-found: ignore
         retention-days: 14

@@ -12,9 +12,9 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/headers"
 cp -f "$ROOT/include/wink_transfer.h" "$work/headers/"
 printf 'module CWinkTransfer { header "wink_transfer.h" export * }\n' > "$work/headers/module.modulemap"
-for target in aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin; do
-  cargo build --manifest-path "$ROOT/Cargo.toml" --locked --features simd --release --target "$target" -j2
-done
+# In one command, Cargo builds the three at the same time.
+cargo build --manifest-path "$ROOT/Cargo.toml" --locked --features simd --release -j3 \
+ --target aarch64-apple-ios --target aarch64-apple-ios-sim --target aarch64-apple-darwin
 xcodebuild -create-xcframework \
  -library "$CARGO_TARGET_DIR/aarch64-apple-ios/release/libwink_transfer.a" -headers "$work/headers" \
  -library "$CARGO_TARGET_DIR/aarch64-apple-ios-sim/release/libwink_transfer.a" -headers "$work/headers" \

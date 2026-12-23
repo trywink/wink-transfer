@@ -39,26 +39,14 @@ jobs:
           fi
           echo "number=$version" >> "$GITHUB_OUTPUT"
 
-  build:
+  tests:
     needs: version
-    uses: ./.github/workflows/build.yml
+    uses: ./.github/workflows/tests.yml
     with:
       version: ${{ needs.version.outputs.number }}
-
-  swift-linux:
-    needs: version
-    uses: ./.github/workflows/swift-linux.yml
-    with:
-      version: ${{ needs.version.outputs.number }}
-
-  conformance:
-    needs: [build, swift-linux]
-    uses: ./.github/workflows/conformance.yml
-    with:
-      release: true
 
   publish:
-    needs: [version, build, swift-linux, conformance]
+    needs: [version, tests]
     runs-on: macos-15
     timeout-minutes: 15
     permissions:

@@ -1,4 +1,4 @@
-"""Generate offline media on macOS, validate with FFmpeg before distribution."""
+"""Generate offline media and validate it with FFmpeg before distribution."""
 from pathlib import Path
 import argparse
 import struct
@@ -20,6 +20,11 @@ def add(name, kind, file, audio='-'):
     cases.append((name, kind, file, audio))
 
 
+def recording(name):
+    """A file only macOS can write, made there once from these same charts and clips."""
+    (folder / name).write_bytes((Path(__file__).parent / 'recordings' / name).read_bytes())
+
+
 def charts():
     for name, depth, alpha in [('rgb', 8, False), ('alpha', 8, True), ('deep', 16, True)]:
         def rows():
@@ -35,21 +40,46 @@ def charts():
         with (folder / file).open('wb') as out:
             png.Writer(512, 256, greyscale=False, alpha=alpha, bitdepth=depth).write(out, rows())
         add(name, 'png', file)
-    run('sips', '-s', 'format', 'heic', 'rgb.png', '--out', 'photo.heic')
-    run('sips', '-s', 'format', 'png', 'photo.heic', '--out', 'profile.png')
+    # sips wrote the HEIC from rgb.png, and the PNG from that HEIC.
+    recording('photo.heic')
+    recording('profile.png')
     ff('-i', 'rgb.png', '-frames:v', '1', 'photo.jpg')
     run('cwebp', '-quiet', 'rgb.png', '-o', 'photo.webp')
     for kind, file in [('png','profile.png'), ('jpeg','photo.jpg'), ('heic','photo.heic'), ('webp','photo.webp')]:
         add('photo-' + kind, kind, file)
 
 
+def p3_profile():
+    """An ICC version 4 profile with the P3 primaries, the D65 white point and the sRGB curve."""
+    def s15(*values):
+        return struct.pack(f'>{len(values)}i', *(round(v * 65536) for v in values))
+
+    def text(value):
+        data = value.encode('utf-16-be')
+        return b'mluc' + struct.pack('>4xII2s2sII', 1, 12, b'en', b'US', len(data), 28) + data
+
+    curve = b'para' + struct.pack('>4xHxx', 3) + s15(2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045)
+    tags = [(b'desc', text('P3 test')), (b'cprt', text('Public domain')),
+            (b'wtpt', b'XYZ ' + bytes(4) + s15(0.9642, 1, 0.8249)),
+            (b'rXYZ', b'XYZ ' + bytes(4) + s15(0.51512, 0.2412, -0.00105)),
+            (b'gXYZ', b'XYZ ' + bytes(4) + s15(0.29198, 0.69225, 0.04189)),
+            (b'bXYZ', b'XYZ ' + bytes(4) + s15(0.1571, 0.06657, 0.78407)),
+            (b'rTRC', curve), (b'gTRC', curve), (b'bTRC', curve),
+            (b'chad', b'sf32' + bytes(4) + s15(1.04788, 0.02292, -0.0502, 0.02959, 0.99048,
+                                               -0.01706, -0.00923, 0.01508, 0.75168))]
+    table, body = struct.pack('>I', len(tags)), b''
+    for tag, data in tags:
+        table += tag + struct.pack('>II', 132 + 12 * len(tags) + len(body), len(data))
+        body += data + bytes(-len(data) % 4)
+    header = struct.pack('>I4sI4s4s4s6H4s28x', 132 + 12 * len(tags) + len(body), bytes(4), 0x04000000,
+                         b'mntr', b'RGB ', b'XYZ ', 2026, 1, 1, 0, 0, 0, b'acsp') + s15(0.9642, 1, 0.8249)
+    return header.ljust(128, b'\0') + table + body
+
+
 def png_edges():
     # Keep the samples identical across each trio. The plain image must pass
     # through the pixel codec, the other two must retain their exact PNG bytes.
-    profile = Path('/System/Library/ColorSync/Profiles/Display P3.icc').read_bytes()
-    if profile[36:40] != b'acsp' or profile[16:20] != b'RGB ':
-        raise ValueError('Expected an RGB ICC profile')
-    extras = [('icc', b'iCCP', b'Display P3\0\0' + zlib.compress(profile)),
+    extras = [('icc', b'iCCP', b'Display P3\0\0' + zlib.compress(p3_profile())),
               ('text', b'tEXt', b'Description\0Transparent pixel preservation')]
     for depth in (8, 16):
         limit = (1 << depth) - 1
@@ -181,7 +211,7 @@ if __name__ == '__main__':
     # Produced with WinkTransfer.transcode on macOS, with synthetic input.
     for key, kind, file in [('av-aac16', 'audio', 'voice.m4a'),
                             ('av-hevc900', 'video', 'movie.mp4')]:
-        (folder / file).write_bytes((Path(__file__).parent / 'recordings' / file).read_bytes())
+        recording(file)
         add(key, kind, file)
     stereo(10_000_000)
     codec_cases()
@@ -189,6 +219,8 @@ if __name__ == '__main__':
         for size in [4*2**20-4,4*2**20,4*2**20+4,64*2**20-4,64*2**20,64*2**20+4,100_000_000,2**30]:
             stereo(size)
     for file in sorted(folder.iterdir()):
-        ff('-i',file.name,'-map','0:v?','-map','0:a?','-f','null','-')
+        # FFmpeg before 7 has no HEIC decoder. This one never changes.
+        if file.suffix != '.heic':
+            ff('-i',file.name,'-map','0:v?','-map','0:a?','-f','null','-')
     (folder / 'cases.tsv').write_text(''.join('\t'.join(row)+'\n' for row in cases))
     print(len(cases), 'verified media cases')

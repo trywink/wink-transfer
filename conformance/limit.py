@@ -1,4 +1,4 @@
-"""Run one named step with a deadline and keep its output: python limit.py SECONDS NAME LOG COMMAND..."""
+"""Run one named step with a deadline and keep its output."""
 import os
 from pathlib import Path
 import signal
@@ -37,7 +37,8 @@ def run(name, args, seconds, log, **env):
                 took = f'[{time.monotonic() - start:6.1f}] '.encode()
                 file.write(took + line)
                 file.flush()
-                sys.stdout.buffer.write(line)
+                # One write: other steps may be printing at the same time.
+                sys.stdout.buffer.write(f'[{name}] '.encode() + line.rstrip(b'\r\n') + b'\n')
                 sys.stdout.buffer.flush()
 
     reader = threading.Thread(target=copy, daemon=True)
@@ -61,14 +62,4 @@ def run(name, args, seconds, log, **env):
 
 def report(error):
     # GitHub shows this line on the run's page, where the name of the step is enough to know what hung.
-    # Only at the start of a line: what hung may have left one unfinished.
-    print(f'\n::error::{error}', flush=True)
-    sys.exit(1)
-
-
-if __name__ == '__main__':
-    seconds, name, log, *command = sys.argv[1:]
-    try:
-        run(name, command, int(seconds), log)
-    except Failed as error:
-        report(error)
+    print(f'::error::{error}', flush=True)

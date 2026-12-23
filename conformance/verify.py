@@ -20,7 +20,18 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').digest()
 
 
+# Most clients restore a chart to the same bytes: decode each content once.
+decoded = {}
+
+
 def pixels(path):
+    key = digest(path)
+    if key not in decoded:
+        decoded[key] = decode(path)
+    return decoded[key]
+
+
+def decode(path):
     with path.open('rb') as stream:
         width, height, rows, info = png.Reader(file=stream).read()
         checksum = hashlib.sha256()
