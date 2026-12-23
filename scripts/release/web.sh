@@ -75,7 +75,7 @@ archive="$stage/mediabunny.tgz"
 if [ -n "${WINK_MEDIABUNNY_TGZ:-}" ]; then
     cp "$WINK_MEDIABUNNY_TGZ" "$archive"
 else
-    curl -fsSL --proto '=https' --retry 3 "$source_url" -o "$archive"
+    curl -fsSL --proto '=https' --retry 3 --speed-limit 10000 --speed-time 15 "$source_url" -o "$archive"
 fi
 node --input-type=module - "$archive" "$digest" <<'JS'
 import {readFileSync} from 'node:fs';

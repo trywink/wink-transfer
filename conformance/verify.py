@@ -7,11 +7,17 @@ import png
 
 # Default selection must actually exercise both pixel codecs. Metadata-bearing
 # images must preserve every byte, including when using the two-band codec.
+# Every default case is here: one that ends in another codec, because its file
+# changed, no longer tests what it was made for.
 EXPECTED_CODEC = {
     'rgb': 1, 'alpha': 1, 'deep': 2, 'photo-png': 0, 'wav-10000000': 3,
     'idot-8': 4, 'idot-16': 4, 'mono': 5,
     'hidden-8': 1, 'hidden-16': 2,
     'icc-8': 0, 'icc-16': 0, 'text-8': 0, 'text-16': 0,
+    'photo-jpeg': 3, 'photo-heic': 3, 'photo-webp': 0,
+    'aac': 3, 'av-aac16': 3, 'av-hevc900': 0,
+    'h264': 0, 'h264-split': 3, 'h264-mov': 3, 'h264-mp4': 0,
+    'hevc': 0, 'hevc-split': 3, 'hevc-mov': 3, 'hevc-mp4': 0,
 }
 
 

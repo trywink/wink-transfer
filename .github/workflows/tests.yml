@@ -92,7 +92,7 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.12'
-      # FFmpeg comes in one file. From Ubuntu it is over a hundred packages, and its mirror can take ten minutes.
+      # FFmpeg comes in one file. From Ubuntu it brings some ninety packages, and its mirror can take ten minutes.
       - name: Generate and decode all source media
         run: |
           python -m pip install pypng==0.20220715.0 imageio-ffmpeg==0.7.0

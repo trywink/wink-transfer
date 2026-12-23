@@ -18,7 +18,7 @@ def add(name, kind, file, audio='-'):
 
 
 def recording(name):
-    """A file only macOS can write, made there once from these same charts and clips."""
+    """A file made once from these same charts and clips: another computer would write a different one, or none."""
     (folder / name).write_bytes((Path(__file__).parent / 'recordings' / name).read_bytes())
 
 
@@ -37,11 +37,12 @@ def charts():
         with (folder / file).open('wb') as out:
             png.Writer(512, 256, greyscale=False, alpha=alpha, bitdepth=depth).write(out, rows())
         add(name, 'png', file)
-    # sips wrote the HEIC from rgb.png, and the PNG from that HEIC.
+    # sips wrote the HEIC from rgb.png, and the PNG from that HEIC. FFmpeg 7.1 wrote the WebP: Brotli cannot shorten
+    # it, which is what this case is for, but it can shorten the one that other versions write.
     recording('photo.heic')
     recording('profile.png')
+    recording('photo.webp')
     ff('-i', 'rgb.png', '-frames:v', '1', 'photo.jpg')
-    ff('-i', 'rgb.png', '-c:v', 'libwebp', 'photo.webp')
     for kind, file in [('png','profile.png'), ('jpeg','photo.jpg'), ('heic','photo.heic'), ('webp','photo.webp')]:
         add('photo-' + kind, kind, file)
 
