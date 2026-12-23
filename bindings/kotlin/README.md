@@ -11,13 +11,13 @@ On a Mac the JAR needs macOS 11 or later. Those of 0.1.3 and earlier need macOS 
 
 Both packages include the native Rust core. Optional lossy conversions use [Android system codecs](#optional-lossy-conversion-on-android) or [FFmpeg on desktop](#optional-lossy-conversion-on-desktop).
 
-The examples use [release 0.1.2](https://github.com/trywink/wink-transfer/releases/tag/0.1.2). For automatic downloads, add the matching [Ivy repository](../../docs/INSTALLATION.md#kotlin) to `settings.gradle.kts`. Add one dependency to your app module’s `build.gradle.kts`.
+The examples use [release 0.1.3](https://github.com/trywink/wink-transfer/releases/tag/0.1.3). For automatic downloads, add the matching [Ivy repository](../../docs/INSTALLATION.md#kotlin) to `settings.gradle.kts`. Add one dependency to your app module’s `build.gradle.kts`.
 
 ## Android
 
 ```kotlin
 dependencies {
-    implementation("dev.trywink:wink-transfer-android:0.1.2@aar")
+    implementation("dev.trywink:wink-transfer-android:0.1.3@aar")
 }
 ```
 
@@ -29,7 +29,7 @@ Choose the classifier for your JVM architecture and OS. Available targets are `m
 
 ```kotlin
 dependencies {
-    implementation("dev.trywink:wink-transfer:0.1.2:macos-arm64@jar")
+    implementation("dev.trywink:wink-transfer:0.1.3:macos-arm64@jar")
 }
 ```
 
@@ -38,7 +38,7 @@ dependencies {
 With JDK 21 and Gradle 8.14.3, run the [PNG round-trip test](example/src/test/kotlin/PngRoundTripTest.kt) from the repository root. Gradle picks the release JAR for your JVM. The test checks the restored media type, dimensions and pixel color including alpha.
 
 ```sh
-gradle -p bindings/kotlin/example test -PwinkVersion=0.1.2
+gradle -p bindings/kotlin/example test -PwinkVersion=0.1.3
 ```
 
 ## Write and restore a packet
@@ -73,7 +73,7 @@ val packet = WinkTransfer.compress(Media.Png(source), output, codec = Codec.WebP
 | `Media.Png` | `Codec.WebPLossless` for eligible 8-bit pixels or `Codec.DeltaBrotli6` for eligible RGBA16 pixels or `Codec.PngExact` for eligible PNGs with an iDOT chunk |
 | `Media.Wav` | `Codec.DeltaPcm` for canonical 16-bit PCM or `Codec.Brotli9` on the entire file |
 | `Media.Audio`, `Media.Video` | `Codec.Brotli9` on M4A audio only. Video requires a separate audio track for this codec. |
-| `Media.Jpeg`, `Media.Heic`, `Media.Webp`, `Media.Mov` | `Codec.Brotli9` on the entire file. Restoration preserves the exact file bytes. |
+| `Media.Jpeg`, `Media.Heic`, `Media.Webp`, `Media.Mov`, `Media.Raw` | `Codec.Brotli9` on the entire file. Restoration preserves the exact file bytes. |
 
 Automatic selection can use `PngExact` and `DeltaPcm` for files up to 64 MiB. Both restore the original bytes. Larger PNGs travel unchanged and larger WAVs use Brotli or unchanged blocks.
 

@@ -4,13 +4,13 @@ Use the prebuilt **WinkTransfer** library on ARM64 Macs running macOS 11+, iOS 1
 
 ## macOS and iOS
 
-The examples use [release 0.1.2](https://github.com/trywink/wink-transfer/releases/tag/0.1.2).
+The examples use [release 0.1.3](https://github.com/trywink/wink-transfer/releases/tag/0.1.3).
 
 In Xcode, add `https://github.com/trywink/wink-transfer.git`, choose **Exact Version** and link **WinkTransfer** to your app. For Swift tools 5.9+, use these entries in `Package.swift`.
 
 ```swift
 // Package dependencies
-.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.2")
+.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.3")
 
 // App target dependencies
 .product(name: "WinkTransfer", package: "wink-transfer")
@@ -25,7 +25,7 @@ The package includes a [privacy manifest](Sources/WinkTransfer/PrivacyInfo.xcpri
 The [Swift Testing example](Tests/FileTests/PNGExample.swift) checks that the packet is smaller for [this PNG](Tests/FileTests/Stripes.png) and that every restored pixel matches. Use Xcode 16+ on Apple silicon. Download the standalone package with its bundled test into a fresh directory.
 
 ```sh
-curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.2/WinkTransfer-SwiftPM.zip
+curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.3/WinkTransfer-SwiftPM.zip
 unzip WinkTransfer-SwiftPM.zip -d WinkTransfer
 swift test --package-path WinkTransfer --filter pngRoundTrip
 ```
@@ -52,10 +52,10 @@ Send `packet.file` with your transport. On receipt, pass `TransferPacket(file: r
 |---|---|
 | `.png(image)` | `.webPLossless` for eligible RGB8 or RGBA8 images, `.deltaBrotli6` for eligible RGBA16, `.pngExact` for eligible PNGs with an iDOT chunk |
 | `.wav(file)` | `.deltaPcm` for canonical 16-bit PCM or `.brotli9` on the entire file |
-| `.jpeg(file)`, `.heic(file)`, `.webp(file)`, `.mov(file)` | `.brotli9` on the entire file, restored byte for byte |
+| `.jpeg(file)`, `.heic(file)`, `.webp(file)`, `.mov(file)`, `.raw(file)` | `.brotli9` on the entire file, restored byte for byte |
 | `.audio(voice)` | `.brotli9` on M4A |
 | `.videoWithAudio(movie, audio: voice)` | `.brotli9` on the separate M4A track |
-| `.video(movie)`, `.raw(file)` | None |
+| `.video(movie)` | None |
 
 Use `Media` to identify the files. Both `compress` and `packetSize` use `codec: .default` when you omit the argument. To force a codec, use the same options and unchanged files for measurement and compression.
 

@@ -8,7 +8,7 @@ Add these entries to the app’s `Package.swift`.
 
 ```swift
 // Package dependencies
-.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.2")
+.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.3")
 
 // Target dependencies
 .product(name: "WinkTransfer", package: "wink-transfer")

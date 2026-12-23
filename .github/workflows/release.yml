@@ -22,6 +22,9 @@ jobs:
     outputs:
       number: ${{ steps.tag.outputs.number }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Validate build tag and reserve a new version
         id: tag
         env:
@@ -37,6 +40,7 @@ jobs:
             echo "::error::Tag $version already exists. Release tags are immutable."
             exit 1
           fi
+          python3 scripts/release/guides.py "$version"
           echo "number=$version" >> "$GITHUB_OUTPUT"
 
   tests:
