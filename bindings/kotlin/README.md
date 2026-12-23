@@ -7,6 +7,8 @@ Use the same typed file API to compress and restore media on Android, macOS and 
 | [Android](#android) | AAR | API 24+ · arm64-v8a |
 | [Kotlin/JVM](#kotlinjvm) | JAR | macOS and Linux · ARM64 and x86_64 |
 
+On a Mac the JAR needs macOS 11 or later. Those of 0.1.3 and earlier need macOS 15.
+
 Both packages include the native Rust core. Optional lossy conversions use [Android system codecs](#optional-lossy-conversion-on-android) or [FFmpeg on desktop](#optional-lossy-conversion-on-desktop).
 
 The examples use [release 0.1.2](https://github.com/trywink/wink-transfer/releases/tag/0.1.2). For automatic downloads, add the matching [Ivy repository](../../docs/INSTALLATION.md#kotlin) to `settings.gradle.kts`. Add one dependency to your app module’s `build.gradle.kts`.

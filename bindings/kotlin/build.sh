@@ -6,11 +6,13 @@ CC=${CC:-cc}
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
 export CARGO_TARGET_DIR="${WINK_JVM_TARGET_DIR:-$ROOT/target}"
+# As the Swift package. Without it the library asks for the macOS of the machine that built it.
+[ "$(uname -s)" != Darwin ] || export MACOSX_DEPLOYMENT_TARGET=11.0
 cargo build --manifest-path "$ROOT/Cargo.toml" --locked --release --features simd -j2
 OUT="${WINK_JVM_BUILD_DIR:-$HERE/build}"
 mkdir -p "$OUT"
 case $(uname -s) in
- Darwin) JNI_OS=darwin; LIB=libwink_transfer_jni.dylib; LINK=-dynamiclib; STRIP=-x; LDFLAGS='-Wl,-install_name,@rpath/libwink_transfer_jni.dylib,-dead_strip,-exported_symbol,_Java_dev_trywink_transfer_NativeFiles_*'; SYSTEM_LIBS='-lpthread -ldl -lm' ;;
+ Darwin) JNI_OS=darwin; LIB=libwink_transfer_jni.dylib; LINK=-dynamiclib; STRIP=-x; LDFLAGS='-Wl,-fatal_warnings,-install_name,@rpath/libwink_transfer_jni.dylib,-dead_strip,-exported_symbol,_Java_dev_trywink_transfer_NativeFiles_*'; SYSTEM_LIBS='-lpthread -ldl -lm' ;;
  Linux) JNI_OS=linux; LIB=libwink_transfer_jni.so; LINK=-shared; STRIP=--strip-unneeded; LDFLAGS='-Wl,--gc-sections,--exclude-libs,ALL'; SYSTEM_LIBS='-lpthread -ldl -lm' ;;
  *) echo 'Supported desktop hosts: Linux and macOS' >&2; exit 1 ;;
 esac
