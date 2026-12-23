@@ -16,13 +16,13 @@ Each sender runs 28 default cases and 22 explicit selections. The suite checks t
 
 ## Reproduce on Apple silicon
 
-Start from the repository root with Xcode, Python 3.12, FFmpeg with libx264 and libx265, and WebP tools installed. The example uses [release 0.1.2](https://github.com/trywink/wink-transfer/releases/tag/0.1.2).
+Start from the repository root with Xcode and Python 3.12 installed. The example uses [release 0.1.2](https://github.com/trywink/wink-transfer/releases/tag/0.1.2).
 
 ```sh
 export ROOT="$(mktemp -d)"
 python3 -m venv "$ROOT/env"
 source "$ROOT/env/bin/activate"
-pip install pypng==0.20220715.0
+pip install pypng==0.20220715.0 imageio-ffmpeg==0.7.0
 python conformance/fixtures.py "$ROOT"
 export WINK_SWIFT_PACKAGE="$ROOT/swift"
 curl -fL https://github.com/trywink/wink-transfer/releases/download/0.1.2/WinkTransfer-SwiftPM.zip -o "$ROOT/swift.zip"

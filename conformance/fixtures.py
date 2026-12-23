@@ -5,15 +5,12 @@ import struct
 import subprocess
 import wave
 import zlib
+import imageio_ffmpeg
 import png
 
 
-def run(*args):
-    subprocess.run(args, cwd=folder, check=True)
-
-
 def ff(*args):
-    run('ffmpeg', '-nostdin', '-v', 'error', '-xerror', *args)
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-nostdin', '-v', 'error', '-xerror', *args], cwd=folder, check=True)
 
 
 def add(name, kind, file, audio='-'):
@@ -44,7 +41,7 @@ def charts():
     recording('photo.heic')
     recording('profile.png')
     ff('-i', 'rgb.png', '-frames:v', '1', 'photo.jpg')
-    run('cwebp', '-quiet', 'rgb.png', '-o', 'photo.webp')
+    ff('-i', 'rgb.png', '-c:v', 'libwebp', 'photo.webp')
     for kind, file in [('png','profile.png'), ('jpeg','photo.jpg'), ('heic','photo.heic'), ('webp','photo.webp')]:
         add('photo-' + kind, kind, file)
 
@@ -139,12 +136,15 @@ def idot_charts():
 
 
 def codec_cases():
-    # Keep a valid XMP chunk so Brotli can reduce a WebP even on tiny charts.
-    xml = '<x:xmpmeta xmlns:x="adobe:ns:meta/">' + ' ' * 4096 + '</x:xmpmeta>'
-    path = folder / 'profile.xmp'
-    path.write_text(xml)
-    run('webpmux', '-set', 'xmp', path.name, 'photo.webp', '-o', 'profile.webp')
-    path.unlink()
+    # Keep a valid XMP chunk so Brotli can reduce a WebP even on tiny charts. The
+    # extended format, which can carry one, starts with its flag and the size.
+    def chunk(tag, data):
+        return tag + struct.pack('<I', len(data)) + data + bytes(len(data) % 2)
+
+    xml = b'<x:xmpmeta xmlns:x="adobe:ns:meta/">' + b' ' * 4096 + b'</x:xmpmeta>'
+    picture = (folder / 'photo.webp').read_bytes()[12:]
+    webp = b'WEBP' + chunk(b'VP8X', struct.pack('<IHBHB', 4, 511, 0, 255, 0)) + picture + chunk(b'XMP ', xml)
+    (folder / 'profile.webp').write_bytes(b'RIFF' + struct.pack('<I', len(webp)) + webp)
     files = {row[0]:row[1:] for row in cases}
     files['webp-xmp'] = ('webp','profile.webp','-')
     for codec, keys in [
@@ -219,8 +219,6 @@ if __name__ == '__main__':
         for size in [4*2**20-4,4*2**20,4*2**20+4,64*2**20-4,64*2**20,64*2**20+4,100_000_000,2**30]:
             stereo(size)
     for file in sorted(folder.iterdir()):
-        # FFmpeg before 7 has no HEIC decoder. This one never changes.
-        if file.suffix != '.heic':
-            ff('-i',file.name,'-map','0:v?','-map','0:a?','-f','null','-')
+        ff('-i',file.name,'-map','0:v?','-map','0:a?','-f','null','-')
     (folder / 'cases.tsv').write_text(''.join('\t'.join(row)+'\n' for row in cases))
     print(len(cases), 'verified media cases')

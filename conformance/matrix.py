@@ -88,7 +88,10 @@ class Group:
 
     def close(self):
         if self.simulator and not self.simulator.exception():
-            subprocess.run(['xcrun', 'simctl', 'delete', self.simulator.result()], timeout=CLIENT_SECONDS)
+            try:
+                subprocess.run(['xcrun', 'simctl', 'delete', self.simulator.result()], timeout=60)
+            except subprocess.TimeoutExpired:
+                print('the simulator is still there: deleting it did not finish', flush=True)
         self.waiting.shutdown()
 
 
