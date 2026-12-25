@@ -6,7 +6,7 @@ The examples use [release 0.1.4](https://github.com/trywink/wink-transfer/releas
 
 On [Linux ARM64 and x86_64](../bindings/swift/LINUX.md), use Swift 6.2+ with glibc. SwiftPM verifies and links the matching static library automatically.
 
-The prebuilt Apple package supports iOS 13+, the iOS simulator and macOS 11+, all on ARM64. In Xcode, add `https://github.com/trywink/wink-transfer.git` as a package dependency, select **Exact Version** and link **WinkTransfer** to your app target. SwiftPM verifies the XCFramework using the checksum in the tagged manifest.
+The prebuilt Apple package supports iOS 13+, macOS 11+ with Apple silicon or Intel, and the iOS simulator of a Mac with Apple silicon. In Xcode, add `https://github.com/trywink/wink-transfer.git` as a package dependency, select **Exact Version** and link **WinkTransfer** to your app target. SwiftPM verifies the XCFramework using the checksum in the tagged manifest.
 
 For both platforms, add these entries to `Package.swift`.
 

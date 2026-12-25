@@ -14,7 +14,7 @@ Pack on one platform. Restore on another.</p>
 
 ## Swift
 
-[Set up Swift Package Manager](docs/INSTALLATION.md#swift) for iOS and macOS on ARM64 or [Linux](bindings/swift/LINUX.md) on ARM64 and x86_64. [Run the example](bindings/swift/README.md#run-the-example) · [Swift Testing](bindings/swift/Tests/FileTests/PNGExample.swift)
+[Set up Swift Package Manager](docs/INSTALLATION.md#swift) for iOS, macOS or [Linux](bindings/swift/LINUX.md) on ARM64 and x86_64. [Run the example](bindings/swift/README.md#run-the-example) · [Swift Testing](bindings/swift/Tests/FileTests/PNGExample.swift)
 
 ```swift
 import WinkTransfer
