@@ -55,5 +55,11 @@ bundle=WinkTransfer-SwiftPM.zip
 # Run from the extracted download so tests exercise the optimized binary.
 unzip -q "$stage/$bundle" -d "$stage/consumer"
 swift test --package-path "$stage/consumer" -j 2
+# The same tests as an iPad app runs on a Mac. Only Xcode builds for Mac Catalyst.
+(
+    cd "$stage/consumer"
+    xcodebuild test -quiet -scheme WinkTransfer -destination 'platform=macOS,variant=Mac Catalyst' \
+        -derivedDataPath "$stage/catalyst" -jobs 2 CODE_SIGN_IDENTITY=-
+)
 swift package compute-checksum "$stage/$archive"
 mv -f "$stage/$archive" "$stage/$bundle" "$out/"

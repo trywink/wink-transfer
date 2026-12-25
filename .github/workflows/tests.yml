@@ -161,6 +161,9 @@ jobs:
         run: |
           unzip -q dist/WinkTransfer-SwiftPM.zip -d package
           swift test --package-path package -j 2
+          cd package
+          xcodebuild test -quiet -scheme WinkTransfer -destination 'platform=macOS,variant=Mac Catalyst' \
+            -jobs 2 CODE_SIGN_IDENTITY=-
 
   # The one check that main requires. A job that failed, was cancelled or never ran counts as not passed.
   passed:

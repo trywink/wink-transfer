@@ -28,7 +28,7 @@ let resources: [Resource] = [.process("PrivacyInfo.xcprivacy")], excluded: [Stri
 
 let package = Package(
     name: "WinkTransfer",
-    platforms: [.iOS(.v13), .macOS(.v11)],
+    platforms: [.iOS(.v13), .macOS(.v11), .macCatalyst(.v14)],
     products: [.library(name: "WinkTransfer", targets: ["WinkTransfer"])],
     targets: [
         native,
