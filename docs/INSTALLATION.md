@@ -1,6 +1,6 @@
 # Install Wink Transfer
 
-The examples use [release 0.1.4](https://github.com/trywink/wink-transfer/releases/tag/0.1.4). SwiftPM, Gradle and npm download the optimized Rust core with your package.
+The examples use [release 0.1.5](https://github.com/trywink/wink-transfer/releases/tag/0.1.5). SwiftPM, Gradle and npm download the optimized Rust core with your package.
 
 ## Swift
 
@@ -12,7 +12,7 @@ For both platforms, add these entries to `Package.swift`.
 
 ```swift
 // Package dependencies
-.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.4")
+.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.5")
 
 // App target dependencies
 .product(name: "WinkTransfer", package: "wink-transfer")
@@ -47,10 +47,10 @@ Add **one** dependency in the app module’s `build.gradle.kts`.
 ```kotlin
 dependencies {
     // Android API 24+, arm64-v8a
-    implementation("dev.trywink:wink-transfer-android:0.1.4@aar")
+    implementation("dev.trywink:wink-transfer-android:0.1.5@aar")
 
     // Or JVM on Apple silicon
-    // implementation("dev.trywink:wink-transfer:0.1.4:macos-arm64@jar")
+    // implementation("dev.trywink:wink-transfer:0.1.5:macos-arm64@jar")
 }
 ```
 
@@ -63,7 +63,7 @@ Match the JAR to the JVM that runs your app. Choose `macos-arm64`, `macos-x86_64
 Install the JavaScript module, TypeScript declarations and WebAssembly together.
 
 ```sh
-npm install https://github.com/trywink/wink-transfer/releases/download/0.1.4/wink-transfer-web-0.1.4.tgz
+npm install https://github.com/trywink/wink-transfer/releases/download/0.1.5/wink-transfer-web-0.1.5.tgz
 ```
 
 The package includes a separate, unmodified [Mediabunny module](../THIRD_PARTY_NOTICES.md#mediabunny) for optional audio and video conversion. Keep its license and source notice available to your users. WebCodecs supplies the encoders.
@@ -96,8 +96,8 @@ self.onmessage = async ({ data }) => {
 
 ```sh
 mkdir -p public/wink
-curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.4/wink-transfer-web-0.1.4.tgz
-tar -xzf wink-transfer-web-0.1.4.tgz -C public/wink --strip-components=1
+curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.5/wink-transfer-web-0.1.5.tgz
+tar -xzf wink-transfer-web-0.1.5.tgz -C public/wink --strip-components=1
 ```
 
 For a worker in the same folder, replace the Vite imports with these two lines.
