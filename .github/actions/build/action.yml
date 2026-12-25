@@ -55,7 +55,7 @@ runs:
       shell: bash
       run: |
         case "$PLATFORM" in
-          swift) rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin ;;
+          swift) rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin x86_64-apple-darwin ;;
           web)
             rustup target add wasm32-unknown-unknown
             test -x /usr/lib/llvm-18/bin/llvm-ar

@@ -12,13 +12,18 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/headers"
 cp -f "$ROOT/include/wink_transfer.h" "$work/headers/"
 printf 'module CWinkTransfer { header "wink_transfer.h" export * }\n' > "$work/headers/module.modulemap"
-# In one command, Cargo builds the three at the same time.
+# In one command, Cargo builds the four at the same time.
 cargo build --manifest-path "$ROOT/Cargo.toml" --locked --features simd --release -j3 \
- --target aarch64-apple-ios --target aarch64-apple-ios-sim --target aarch64-apple-darwin
+ --target aarch64-apple-ios --target aarch64-apple-ios-sim --target aarch64-apple-darwin \
+ --target x86_64-apple-darwin
+# One library for every Mac.
+mkdir "$work/macos"
+lipo -create "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/libwink_transfer.a" \
+ "$CARGO_TARGET_DIR/x86_64-apple-darwin/release/libwink_transfer.a" -output "$work/macos/libwink_transfer.a"
 xcodebuild -create-xcframework \
  -library "$CARGO_TARGET_DIR/aarch64-apple-ios/release/libwink_transfer.a" -headers "$work/headers" \
  -library "$CARGO_TARGET_DIR/aarch64-apple-ios-sim/release/libwink_transfer.a" -headers "$work/headers" \
- -library "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/libwink_transfer.a" -headers "$work/headers" \
+ -library "$work/macos/libwink_transfer.a" -headers "$work/headers" \
  -output "$work/CWinkTransfer.xcframework"
 dest="$HERE/Artifacts/CWinkTransfer.xcframework"
 rm -rf "$dest"

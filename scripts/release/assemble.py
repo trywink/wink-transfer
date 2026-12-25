@@ -51,7 +51,7 @@ def assemble(dist, version):
     difference = required.symmetric_difference(p.name for p in dist.iterdir())
     check(not difference, f"Missing or unexpected release assets: {sorted(difference)}")
     verify_zip(dist / XC, [f"CWinkTransfer.xcframework/{p}/libwink_transfer.a"
-                           for p in ("ios-arm64", "ios-arm64-simulator", "macos-arm64")])
+                           for p in ("ios-arm64", "ios-arm64-simulator", "macos-arm64_x86_64")])
     prefix = "CWinkTransfer.artifactbundle/"
     for machine, name in LINUX.items():
         verify_zip(dist / name, [prefix + f for f in ("info.json", "libwink_transfer.a",

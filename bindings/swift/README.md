@@ -1,6 +1,6 @@
 # Swift Package Manager
 
-Use the prebuilt **WinkTransfer** library on ARM64 Macs running macOS 11+, iOS 13+ and the ARM64 iOS simulator. For Linux ARM64 and x86_64, see [Swift on Linux](LINUX.md).
+Use the prebuilt **WinkTransfer** library on macOS 11+ with Apple silicon or Intel, iOS 13+ and the iOS simulator of a Mac with Apple silicon. For Linux ARM64 and x86_64, see [Swift on Linux](LINUX.md).
 
 ## macOS and iOS
 

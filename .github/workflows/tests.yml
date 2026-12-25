@@ -147,11 +147,26 @@ jobs:
         with:
           group: mac
 
+  # The package for Swift that the job above built, on a Mac with Intel.
+  mac-intel:
+    needs: mac
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-swift
+          path: dist
+      - name: Test the Swift package just built
+        run: |
+          unzip -q dist/WinkTransfer-SwiftPM.zip -d package
+          swift test --package-path package -j 2
+
   # The one check that main requires. A job that failed, was cancelled or never ran counts as not passed.
   passed:
     name: All tests passed
     if: always()
-    needs: [build, web, swift-linux, corpus, media, mac]
+    needs: [build, web, swift-linux, corpus, media, mac, mac-intel]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
