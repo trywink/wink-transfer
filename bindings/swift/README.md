@@ -4,13 +4,13 @@ Use the prebuilt **WinkTransfer** library on macOS 11+ and Mac Catalyst 14+ with
 
 ## macOS and iOS
 
-The examples use [release 0.1.5](https://github.com/trywink/wink-transfer/releases/tag/0.1.5).
+The examples use [release 0.1.6](https://github.com/trywink/wink-transfer/releases/tag/0.1.6).
 
 In Xcode, add `https://github.com/trywink/wink-transfer.git`, choose **Exact Version** and link **WinkTransfer** to your app. For Swift tools 5.9+, use these entries in `Package.swift`.
 
 ```swift
 // Package dependencies
-.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.5")
+.package(url: "https://github.com/trywink/wink-transfer.git", exact: "0.1.6")
 
 // App target dependencies
 .product(name: "WinkTransfer", package: "wink-transfer")
@@ -25,7 +25,7 @@ The package includes a [privacy manifest](Sources/WinkTransfer/PrivacyInfo.xcpri
 The [Swift Testing example](Tests/FileTests/PNGExample.swift) checks that the packet is smaller for [this PNG](Tests/FileTests/Stripes.png) and that every restored pixel matches. Use Xcode 16+. Download the standalone package with its bundled test into a fresh directory.
 
 ```sh
-curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.5/WinkTransfer-SwiftPM.zip
+curl -fLO https://github.com/trywink/wink-transfer/releases/download/0.1.6/WinkTransfer-SwiftPM.zip
 unzip WinkTransfer-SwiftPM.zip -d WinkTransfer
 swift test --package-path WinkTransfer --filter pngRoundTrip
 ```
