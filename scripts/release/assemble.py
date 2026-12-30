@@ -10,6 +10,8 @@ import sys
 import tarfile
 import zipfile
 
+from macos_jni import DYLIB, verify_macos_jar
+
 
 PLATFORMS = ("linux-arm64", "linux-x86_64", "macos-arm64", "macos-x86_64")
 XC = "CWinkTransfer.xcframework.zip"
@@ -73,9 +75,12 @@ def assemble(dist, version):
     verify_zip(dist / android, ["classes.jar", "AndroidManifest.xml",
                                 "jni/arm64-v8a/libwink_transfer_jni.so"])
     for platform, jar in jars.items():
-        ext = "so" if platform.startswith("linux") else "dylib"
-        verify_zip(dist / jar, ["dev/trywink/transfer/WinkTransfer.class",
-                                f"dev/trywink/transfer/native/libwink_transfer_jni.{ext}"])
+        if platform.startswith("macos-"):
+            verify_macos_jar(dist / jar, platform)
+            native = DYLIB
+        else:
+            native = "dev/trywink/transfer/native/libwink_transfer_jni.so"
+        verify_zip(dist / jar, ["dev/trywink/transfer/WinkTransfer.class", native])
     with tarfile.open(dist / web, "r:gz") as tgz:
         info = json.load(tgz.extractfile("package/package.json"))
         check(info["version"] == version and info["name"] == "@trywink/transfer", "Wrong web package")
