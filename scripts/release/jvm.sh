@@ -29,6 +29,9 @@ resource=dev/trywink/transfer/native
 mkdir -p "$stage/$resource"
 mv "$stage/libwink_transfer_jni.$extension" "$stage/$resource/"
 "$JAVA_HOME/bin/jar" uf "$stage/wink-transfer.jar" -C "$stage" "$resource" -C "$stage" META-INF
+if [ "$extension" = dylib ]; then
+    python3 "$root/scripts/release/macos_jni.py" "$host" "$stage/wink-transfer.jar"
+fi
 # Exercise the exact packaged resource without an external JNI search path.
 "$JAVA_HOME/bin/java" -Djava.library.path="$stage" -cp "$stage/wink-transfer.jar:$stage/smoke.jar" SmokeKt
 mv -f "$stage/wink-transfer.jar" "$out/wink-transfer-$2-$host.jar"
