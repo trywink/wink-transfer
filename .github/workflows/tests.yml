@@ -34,6 +34,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test the macOS JNI deployment target check
+        if: matrix.name == 'linux-x86_64'
+        run: python3 scripts/release/test_macos_jni.py
       - uses: ./.github/actions/build
         with:
           platform: ${{ matrix.name }}
